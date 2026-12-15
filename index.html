@@ -1,0 +1,1842 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>星命靈數三維融合系統 | 生命靈數 × 西洋占星 × 紫微斗數</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+
+    <!-- 精準紫微斗數引擎 (iztro) & 天文星曆引擎 (astronomy-engine) -->
+    <script src="https://cdn.jsdelivr.net/npm/iztro/dist/iztro.min.js"
+            onerror="this.onerror=null;this.src='https://unpkg.com/iztro/dist/iztro.min.js'"></script>
+    <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"
+            onerror="this.onerror=null;this.src='https://unpkg.com/astronomy-engine@2.1.19/astronomy.browser.min.js'"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        serif: ['"Cinzel"', '"Noto Serif TC"', 'serif'],
+                        cnserif: ['"Noto Serif TC"', 'serif'],
+                    },
+                    colors: {
+                        cosmic: {
+                            950: '#060811',
+                            900: '#0d1224',
+                            800: '#161e38',
+                            700: '#222d52',
+                        },
+                        gold: {
+                            300: '#fde68a',
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+            background-color: #060811;
+            color: #f8fafc;
+        }
+        body {
+            background-image:
+                radial-gradient(circle at 15% 20%, rgba(88, 28, 135, 0.2), transparent 32%),
+                radial-gradient(circle at 85% 30%, rgba(217, 119, 6, 0.14), transparent 32%),
+                radial-gradient(circle at 50% 85%, rgba(14, 116, 144, 0.15), transparent 36%);
+        }
+
+        /* 徹底修正 iOS Safari / Google Sites iframe 表單輸入框溢位破版 */
+        .cosmic-input {
+            -webkit-appearance: none;
+            appearance: none;
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            height: 46px;
+            line-height: 1.4;
+            font-size: 15px;
+        }
+        input[type="date"]::-webkit-date-and-time-value {
+            text-align: left;
+        }
+        input[type="time"]::-webkit-date-and-time-value {
+            text-align: left;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.8) sepia(100%) saturate(300%) hue-rotate(10deg);
+            cursor: pointer;
+        }
+        select.cosmic-input {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23fbbf24' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+            background-position: right 0.7rem center;
+            background-repeat: no-repeat;
+            background-size: 1.1rem 1.1rem;
+            padding-right: 2.1rem;
+        }
+
+        /* 強制星座與行星符號維持向量純文字樣式，避免 iOS 變成彩色 Emoji */
+        .astro-sym {
+            font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "Noto Sans TC", sans-serif;
+            font-variant-emoji: text;
+        }
+
+        /* 玻璃擬態卡片 */
+        .glass-card {
+            background: rgba(22, 30, 56, 0.65);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(251, 191, 36, 0.22);
+            box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        /* 紫微斗數 4x4 響應式命盤 (手機完全滿版不裁切) */
+        .ziwei-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-rows: repeat(4, minmax(104px, auto));
+            gap: 4px;
+            width: 100%;
+        }
+        @media (min-width: 640px) {
+            .ziwei-grid {
+                grid-template-rows: repeat(4, minmax(132px, auto));
+                gap: 7px;
+            }
+        }
+        .ziwei-cell {
+            background: rgba(13, 18, 36, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            border-radius: 10px;
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.2s ease;
+            overflow: hidden;
+            min-width: 0;
+        }
+        @media (min-width: 640px) {
+            .ziwei-cell {
+                border-radius: 12px;
+                padding: 8px;
+            }
+        }
+        .ziwei-cell:hover {
+            border-color: rgba(251, 191, 36, 0.55);
+            background: rgba(34, 45, 82, 0.72);
+        }
+        .ziwei-cell.is-ming {
+            border: 1.5px solid #fbbf24;
+            box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.14);
+        }
+        .ziwei-cell.is-selected {
+            border-color: #fbbf24 !important;
+            box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.65);
+            background: rgba(45, 58, 102, 0.85);
+        }
+        .ziwei-cell.is-sanfang {
+            border-color: rgba(129, 140, 248, 0.7);
+            background: rgba(49, 46, 129, 0.35);
+        }
+        .ziwei-center {
+            grid-column: 2 / 4;
+            grid-row: 2 / 4;
+            background: radial-gradient(circle at center, rgba(34, 45, 82, 0.65), rgba(13, 18, 36, 0.94));
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            text-align: center;
+            overflow: hidden;
+            min-width: 0;
+        }
+        @media (min-width: 640px) {
+            .ziwei-center {
+                border-radius: 16px;
+                padding: 16px;
+            }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.3); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(251, 191, 36, 0.6); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-amber-500 selection:text-slate-900">
+
+    <!-- 頂部裝飾光暈 -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[90vw] max-w-[700px] h-[220px] bg-amber-500/10 blur-[120px] pointer-events-none rounded-full"></div>
+
+  <!-- 主容器 -->
+    <main class="w-full container mx-auto px-3 sm:px-4 py-6 md:py-10 max-w-6xl flex-grow relative z-10">
+
+        <!-- 標題區塊 -->
+        <header class="text-center mb-7 md:mb-10">
+            <div class="inline-flex items-center justify-center space-x-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] md:text-sm tracking-widest mb-3">
+                <span>✦</span>
+                <span>NUMEROLOGY × ASTROLOGY × ZI WEI DOU SHU</span>
+                <span>✦</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl md:text-5xl font-bold tracking-wider bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent mb-2.5">
+                東西方三維命理融合系統
+            </h1>
+            <p class="text-slate-400 text-xs sm:text-sm md:text-base max-w-2xl mx-auto leading-relaxed px-2">
+                結合古希臘畢達哥拉斯「生命靈數」、NASA 天文星曆「西洋占星」與「紫微斗數」全盤引擎，交叉比對你的靈魂藍圖、性格潛能與人生課題。
+            </p>
+        </header>
+
+        <!-- 輸入表單區塊 -->
+        <section class="glass-card rounded-3xl p-4 sm:p-6 md:p-8 mb-7 overflow-hidden">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <!-- 1. 出生日期 -->
+                <div class="min-w-0">
+                    <label for="birthdate" class="block text-amber-300/90 text-xs md:text-sm font-medium mb-1.5 tracking-wide">
+                        1. 西元出生日期
+                    </label>
+                    <input
+                        type="date"
+                        id="birthdate"
+                        min="1900-01-01"
+                        max="2100-12-31"
+                        class="cosmic-input px-3.5 rounded-2xl bg-cosmic-950/85 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 transition-all"
+                    >
+                </div>
+
+                <!-- 2. 出生時間 -->
+                <div class="min-w-0">
+                    <label for="birthtime" class="block text-amber-300/90 text-xs md:text-sm font-medium mb-1.5 tracking-wide">
+                        2. 出生時間 (影響上升與紫微)
+                    </label>
+                    <input
+                        type="time"
+                        id="birthtime"
+                        value="12:00"
+                        class="cosmic-input px-3.5 rounded-2xl bg-cosmic-950/85 border border-slate-700 text-white focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 transition-all"
+                    >
+                </div>
+
+                <!-- 3. 出生地點 & 4. 性別 -->
+                <div class="grid grid-cols-2 gap-2.5 min-w-0">
+                    <div class="min-w-0">
+                        <label for="birthcity" class="block text-amber-300/90 text-xs md:text-sm font-medium mb-1.5 tracking-wide">
+                            3. 出生地區
+                        </label>
+                        <select id="birthcity" class="cosmic-input px-3 rounded-2xl bg-cosmic-950/85 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400">
+                            <option value="121.56,25.03,8">台北 / 北部</option>
+                            <option value="120.67,24.15,8">台中 / 中部</option>
+                            <option value="120.30,22.63,8">高雄 / 南部</option>
+                            <option value="121.60,23.99,8">花蓮 / 東部</option>
+                            <option value="114.17,22.32,8">香港 / 澳門</option>
+                            <option value="121.47,31.23,8">上海 / 華東</option>
+                            <option value="116.40,39.90,8">北京 / 華北</option>
+                            <option value="103.82,1.35,8">新加坡 / 馬來</option>
+                            <option value="139.69,35.69,9">東京 / 日本</option>
+                            <option value="126.98,37.57,9">首爾 / 韓國</option>
+                            <option value="-0.13,51.51,0">倫敦 / 英國</option>
+                            <option value="-74.01,40.71,-5">紐約 / 美東</option>
+                            <option value="-118.24,34.05,-8">洛杉磯 / 美西</option>
+                            <option value="151.21,-33.87,10">雪梨 / 澳洲</option>
+                        </select>
+                    </div>
+                    <div class="min-w-0">
+                        <label for="gender" class="block text-amber-300/90 text-xs md:text-sm font-medium mb-1.5 tracking-wide">
+                            4. 陰陽性別
+                        </label>
+                        <select id="gender" class="cosmic-input px-3 rounded-2xl bg-cosmic-950/85 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400">
+                            <option value="男">男 (乾造)</option>
+                            <option value="女">女 (坤造)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 計算按鈕 -->
+                <div class="min-w-0">
+                    <button
+                        id="calculate-btn"
+                        type="button"
+                        class="w-full h-[46px] px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-slate-950 font-bold text-sm md:text-base shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <span>啟動三維排盤</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 錯誤提示框 -->
+            <div id="error-box" class="hidden mt-4 p-3 rounded-xl bg-rose-500/20 border border-rose-500/50 text-rose-200 text-xs sm:text-sm text-center"></div>
+        </section>
+
+        <!-- 解析結果區塊 -->
+        <div id="result-container" class="hidden space-y-5 md:space-y-6">
+
+            <!-- 導覽分頁標籤 (手機 2x2、電腦 1x4，整齊不亂跳) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-cosmic-900/90 border border-slate-800 max-w-2xl mx-auto">
+                <button type="button" data-tab="fusion" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-amber-500 text-slate-950 shadow-md cursor-pointer">
+                    ✨ 三維融合總論
+                </button>
+                <button type="button" data-tab="numerology" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white cursor-pointer">
+                    🔢 生命靈數九宮
+                </button>
+                <button type="button" data-tab="astrology" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white cursor-pointer">
+                    🌌 西洋占星命盤
+                </button>
+                <button type="button" data-tab="ziwei" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-300 hover:text-white cursor-pointer">
+                    ☯️ 紫微斗數命盤
+                </button>
+            </div>
+
+            <!-- ================= TAB 1: 三維融合總論 ================= -->
+            <div id="tab-fusion" class="tab-panel space-y-5 md:space-y-6 animate-fade-in-up">
+
+                <!-- 三大核心印記摘要卡 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+                    <!-- 靈數印記 -->
+                    <div class="glass-card rounded-3xl p-5 md:p-6 border-amber-400/30">
+                        <div class="text-[11px] text-amber-400 font-bold tracking-widest mb-1">NUMEROLOGY • 靈魂數字</div>
+                        <div class="flex items-baseline justify-between my-1.5">
+                            <h3 id="fusion-num-title" class="text-xl md:text-2xl font-bold text-white">主命數 - 號</h3>
+                            <span id="fusion-num-badge" class="font-serif text-3xl font-bold text-amber-400">-</span>
+                        </div>
+                        <p id="fusion-num-sub" class="text-xs text-slate-300 mb-3"></p>
+                        <div id="fusion-num-tags" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- 占星印記 -->
+                    <div class="glass-card rounded-3xl p-5 md:p-6 border-indigo-400/30">
+                        <div class="text-[11px] text-indigo-400 font-bold tracking-widest mb-1">ASTROLOGY • 星盤三巨頭</div>
+                        <div class="flex items-baseline justify-between my-1.5">
+                            <h3 id="fusion-astro-title" class="text-xl md:text-2xl font-bold text-white">太陽 -</h3>
+                            <span id="fusion-astro-symbol" class="astro-sym text-3xl text-indigo-300">☉&#xFE0E;</span>
+                        </div>
+                        <p id="fusion-astro-sub" class="text-xs text-slate-300 mb-3"></p>
+                        <div id="fusion-astro-tags" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- 紫微印記 -->
+                    <div class="glass-card rounded-3xl p-5 md:p-6 border-rose-400/30">
+                        <div class="text-[11px] text-rose-400 font-bold tracking-widest mb-1">ZI WEI • 命宮主星格局</div>
+                        <div class="flex items-baseline justify-between gap-2 my-1.5">
+                            <h3 id="fusion-ziwei-title" class="text-xl md:text-2xl font-bold text-white truncate">命宮 -</h3>
+                            <span id="fusion-ziwei-ju" class="shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">-</span>
+                        </div>
+                        <p id="fusion-ziwei-sub" class="text-xs text-slate-300 mb-3"></p>
+                        <div id="fusion-ziwei-tags" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- 靈魂共振與深度融合解析 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6">
+                    <!-- 左側：能量平衡圖 -->
+                    <div class="lg:col-span-5 glass-card rounded-3xl p-5 md:p-7 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-base md:text-lg font-bold text-amber-300 flex items-center gap-2 mb-1.5">
+                                <span>⚖️</span> 東西方能量共振圖譜
+                            </h3>
+                            <p class="text-xs text-slate-400 mb-5">
+                                綜合生命靈數、占星十大行星四元素比例與紫微命宮星曜所計算之先天能量分佈。
+                            </p>
+                            <div id="energy-bars" class="space-y-3.5"></div>
+                        </div>
+
+                        <div class="mt-6 pt-4 border-t border-slate-700/60 flex items-center justify-between">
+                            <span class="text-xs text-slate-400">東西命理人格共振度</span>
+                            <span id="resonance-score" class="font-serif text-2xl font-bold text-emerald-400">-</span>
+                        </div>
+                    </div>
+
+                    <!-- 右側：深度跨界融合解析 -->
+                    <div class="lg:col-span-7 glass-card rounded-3xl p-5 md:p-7 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-700/60 pb-3">
+                            <h3 class="text-base md:text-xl font-bold text-amber-300 flex items-center gap-2">
+                                <span>🔮</span> 三維命理交叉深度解析
+                            </h3>
+                            <span id="lunar-date-badge" class="text-[11px] text-slate-300 bg-cosmic-950/70 px-3 py-1 rounded-full border border-slate-800 self-start sm:self-auto"></span>
+                        </div>
+
+                        <div class="bg-cosmic-950/55 rounded-2xl p-4 border border-slate-800">
+                            <h4 class="text-amber-200 font-bold text-sm mb-1.5 flex items-center gap-2">
+                                <span>🎭</span> 靈魂本質與外在面具（靈數 × 上升 × 命宮）
+                            </h4>
+                            <p id="fusion-text-persona" class="text-slate-300 text-xs sm:text-sm leading-relaxed"></p>
+                        </div>
+
+                        <div class="bg-cosmic-950/55 rounded-2xl p-4 border border-slate-800">
+                            <h4 class="text-emerald-300 font-bold text-sm mb-1.5 flex items-center gap-2">
+                                <span>💼</span> 事業天賦與財富密碼（九宮連線 × 火星天頂 × 官祿財帛）
+                            </h4>
+                            <p id="fusion-text-career" class="text-slate-300 text-xs sm:text-sm leading-relaxed"></p>
+                        </div>
+
+                        <div class="bg-cosmic-950/55 rounded-2xl p-4 border border-slate-800">
+                            <h4 class="text-rose-300 font-bold text-sm mb-1.5 flex items-center gap-2">
+                                <span>❤️</span> 情感依戀與此生修煉（月亮金星 × 夫妻化忌 × 靈數課題）
+                            </h4>
+                            <p id="fusion-text-love" class="text-slate-300 text-xs sm:text-sm leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= TAB 2: 生命靈數九宮 ================= -->
+            <div id="tab-numerology" class="tab-panel hidden space-y-5 md:space-y-6 animate-fade-in-up">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
+                    <div class="md:col-span-2 glass-card rounded-3xl p-5 md:p-7 flex flex-col justify-between border-amber-400/40">
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <span class="text-amber-400 text-xs sm:text-sm font-semibold tracking-widest uppercase">Life Path Number</span>
+                                <span id="calc-formula" class="text-xs text-slate-300 bg-cosmic-950/60 px-3 py-1 rounded-full border border-slate-800"></span>
+                            </div>
+                            <h2 class="text-2xl md:text-3xl font-bold text-white mb-1">
+                                主命數 <span id="main-number-title" class="text-amber-400"></span>
+                            </h2>
+                            <p id="main-archetype" class="text-amber-200/90 text-sm md:text-lg font-medium mb-3"></p>
+                            <div id="master-number-banner" class="hidden mb-3 px-3 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs leading-relaxed"></div>
+                        </div>
+                        <div class="flex items-end justify-between mt-3 pt-4 border-t border-slate-700/60">
+                            <div class="text-xs text-slate-400 pr-3">代表你此生最核心的人生目標、性格本質與學習課題。</div>
+                            <div id="main-number-badge" class="font-serif text-5xl md:text-6xl font-bold text-amber-400 leading-none">0</div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-3xl p-5 flex flex-col justify-between gap-3">
+                        <div class="bg-cosmic-950/50 rounded-2xl p-3.5 border border-slate-800/80">
+                            <div class="text-xs text-slate-400 mb-1">天賦數 (潛在能力)</div>
+                            <div class="flex items-baseline justify-between">
+                                <span id="talent-numbers" class="font-serif text-2xl font-bold text-indigo-300">- , -</span>
+                                <span class="text-xs text-indigo-400/80">雙重天賦</span>
+                            </div>
+                        </div>
+                        <div class="bg-cosmic-950/50 rounded-2xl p-3.5 border border-slate-800/80">
+                            <div class="text-xs text-slate-400 mb-1">生日數 (外在展現)</div>
+                            <div class="flex items-baseline justify-between">
+                                <span id="birthday-number" class="font-serif text-2xl font-bold text-emerald-300">-</span>
+                                <span class="text-xs text-emerald-400/80">天生特質</span>
+                            </div>
+                        </div>
+                        <div class="bg-cosmic-950/50 rounded-2xl p-3.5 border border-slate-800/80">
+                            <div class="text-xs text-slate-400 mb-1">空缺數字 (修煉方向)</div>
+                            <div class="flex items-baseline justify-between">
+                                <span id="missing-numbers" class="text-base font-bold text-rose-300">-</span>
+                                <span class="text-xs text-slate-500">待補足能量</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6">
+                    <div class="lg:col-span-7 glass-card rounded-3xl p-5 md:p-7 space-y-5">
+                        <div>
+                            <h3 class="text-base md:text-lg font-bold text-amber-300 flex items-center gap-2 mb-2.5"><span>✨</span> 核心性格特質</h3>
+                            <p id="desc-personality" class="text-slate-300 leading-relaxed text-xs sm:text-sm md:text-base"></p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div class="bg-emerald-950/30 border border-emerald-500/20 rounded-2xl p-4">
+                                <h4 class="text-emerald-300 font-bold text-sm mb-2">▲ 天賦優勢</h4>
+                                <ul id="desc-strengths" class="text-slate-300 text-xs sm:text-sm space-y-1.5 list-disc list-inside"></ul>
+                            </div>
+                            <div class="bg-rose-950/30 border border-rose-500/20 rounded-2xl p-4">
+                                <h4 class="text-rose-300 font-bold text-sm mb-2">▼ 成長課題</h4>
+                                <ul id="desc-challenges" class="text-slate-300 text-xs sm:text-sm space-y-1.5 list-disc list-inside"></ul>
+                            </div>
+                        </div>
+                        <div class="bg-cosmic-950/60 rounded-2xl p-4 border border-amber-500/20">
+                            <h4 class="text-amber-300 font-bold text-sm mb-1.5">💡 宇宙給你的建議</h4>
+                            <p id="desc-advice" class="text-slate-300 text-xs sm:text-sm leading-relaxed"></p>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 glass-card rounded-3xl p-5 md:p-7 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-base md:text-lg font-bold text-amber-300 flex items-center gap-2"><span>🕸️</span> 能量九宮格</h3>
+                                <span class="text-xs text-slate-400">圈數代表能量強度</span>
+                            </div>
+                            <div class="relative w-full max-w-[240px] mx-auto aspect-square my-4">
+                                <svg id="grid-svg" viewBox="0 0 300 300" class="w-full h-full overflow-visible">
+                                    <line x1="100" y1="15" x2="100" y2="285" stroke="rgba(148, 163, 184, 0.22)" stroke-width="2" />
+                                    <line x1="200" y1="15" x2="200" y2="285" stroke="rgba(148, 163, 184, 0.22)" stroke-width="2" />
+                                    <line x1="15" y1="100" x2="285" y2="100" stroke="rgba(148, 163, 184, 0.22)" stroke-width="2" />
+                                    <line x1="15" y1="200" x2="285" y2="200" stroke="rgba(148, 163, 184, 0.22)" stroke-width="2" />
+                                    <g id="grid-lines-layer"></g>
+                                    <g id="grid-nodes-layer"></g>
+                                </svg>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-4 border-t border-slate-700/60">
+                            <h4 class="text-sm font-bold text-slate-200 mb-2">已啟動的九宮格連線：</h4>
+                            <div id="active-lines-list" class="space-y-2 max-h-44 overflow-y-auto pr-1 text-xs"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= TAB 3: 西洋占星命盤 ================= -->
+            <div id="tab-astrology" class="tab-panel hidden space-y-5 md:space-y-6 animate-fade-in-up">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6">
+                    <!-- 左側：SVG 十二宮本命星盤 -->
+                    <div class="lg:col-span-6 glass-card rounded-3xl p-5 md:p-7 flex flex-col items-center justify-between">
+                        <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h3 class="text-base md:text-lg font-bold text-indigo-300 flex items-center gap-2">
+                                <span>🌌</span> 本命黃道星盤 (Natal Chart)
+                            </h3>
+                            <span id="astro-element-badge" class="text-xs px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"></span>
+                        </div>
+
+                        <div class="relative w-full max-w-[360px] aspect-square my-2">
+                            <svg id="astro-wheel-svg" viewBox="0 0 400 400" class="w-full h-full"></svg>
+                        </div>
+
+                        <div class="w-full mt-3 pt-3 border-t border-slate-800 space-y-2">
+                            <div id="astro-elements-summary" class="grid grid-cols-4 gap-2 text-center text-xs"></div>
+                            <p class="text-[11px] text-slate-400 text-center leading-relaxed">
+                                採用回歸黃道（Tropical）與整宮／等宮制，由天文星曆即時推算十大行星、上升 (ASC)、天頂 (MC) 與相位（綠線＝和諧、紅線＝挑戰）。
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 右側：十大行星與四軸配置 -->
+                    <div class="lg:col-span-6 glass-card rounded-3xl p-5 md:p-7 space-y-3">
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="text-base md:text-lg font-bold text-indigo-300 flex items-center gap-2">
+                                <span>🪐</span> 十大行星與重要軸點配置
+                            </h3>
+                            <span class="text-[11px] text-slate-400">℞ 代表本命逆行</span>
+                        </div>
+                        <div id="planets-list" class="space-y-2.5 max-h-[500px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= TAB 4: 紫微斗數命盤 ================= -->
+            <div id="tab-ziwei" class="tab-panel hidden space-y-5 md:space-y-6 animate-fade-in-up">
+                <div class="glass-card rounded-3xl p-3 sm:p-5 md:p-7">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 mb-4">
+                        <div>
+                            <h3 class="text-base md:text-xl font-bold text-rose-300 flex items-center gap-2">
+                                <span>☯️</span> 紫微斗數十二宮全盤
+                            </h3>
+                            <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">點擊任意宮位，將亮起「三方四正」並於下方展開主星、亮度、輔煞星與大限詳解</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-[11px]">
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">祿 (財福)</span>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/35">權 (掌權)</span>
+                            <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/35">科 (貴人)</span>
+                            <span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/35">忌 (課題)</span>
+                        </div>
+                    </div>
+
+                    <!-- 紫微 4x4 滿版自適應方盤 (手機免橫向捲動) -->
+                    <div id="ziwei-board" class="ziwei-grid"></div>
+
+                    <!-- 選中宮位詳細解析框 -->
+                    <div id="ziwei-detail-box" class="mt-4 sm:mt-6 bg-cosmic-950/75 rounded-2xl p-4 sm:p-5 border border-amber-500/30 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 id="ziwei-detail-title" class="text-sm sm:text-base md:text-lg font-bold text-amber-300">命宮星曜解析</h4>
+                            <div class="flex items-center gap-1.5 text-[11px]">
+                                <span id="ziwei-detail-decadal" class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"></span>
+                                <span id="ziwei-detail-branch" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300"></span>
+                            </div>
+                        </div>
+                        <div id="ziwei-detail-stars-tags" class="flex flex-wrap gap-1.5"></div>
+                        <div id="ziwei-detail-desc" class="text-slate-300 text-xs sm:text-sm leading-relaxed space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 一鍵複製完整報告 -->
+            <div class="flex justify-center pt-1 pb-4">
+                <button
+                    id="copy-btn"
+                    type="button"
+                    class="px-5 py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-500/40 text-amber-200 text-xs sm:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer shadow-lg"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                    </svg>
+                    <span id="copy-btn-text">複製完整「三維命理融合報告」</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="text-center py-5 px-4 text-slate-500 text-[11px] sm:text-xs relative z-10">
+        <p>星命靈數三維融合系統 • 結合畢達哥拉斯靈數、Astronomy Engine 星曆與 iztro 紫微引擎 • 僅供自我探索參考</p>
+    </footer>
+
+    <script>
+        /* ============================================================================
+           第一部分：命理資料庫 (靈數 1~9 / 卓越數 / 占星 12 星座 / 紫微主輔煞星)
+           ============================================================================ */
+
+        const NUMEROLOGY_DATA = {
+            1: {
+                archetype: "開創者 • 獨立的領袖",
+                tags: ["獨立開創", "領導魄力", "目標導向"],
+                elementBias: { fire: 35, earth: 10, air: 15, water: 5 },
+                personality: "你是天生的開拓者與領導者，擁有極強的獨立性、創造力與自我驅動力。你不喜歡盲從他人，凡事渴望親力親為並開闢屬於自己的道路，面對挑戰總能展現果斷與勇氣。",
+                strengths: ["獨立自主、行動力強", "具備開創精神與領導魅力", "目標明確、不輕易妥協"],
+                challenges: ["容易過度自我中心或固執", "有時顯得急躁、缺乏耐心", "不善於向他人尋求協助"],
+                advice: "在追求卓越與獨立的同時，試著學習傾聽與團隊合作。當你願意分享舞台時，你的影響力將會倍增。"
+            },
+            2: {
+                archetype: "協調者 • 敏銳的和平使者",
+                tags: ["細膩共情", "外交協調", "直覺敏銳"],
+                elementBias: { fire: 5, earth: 15, air: 15, water: 35 },
+                personality: "你擁有極度細膩的觀察力與同理心，是天生的外交官與傾聽者。你重視人與人之間的和諧連結，善於察覺他人的情緒變化，在團隊與關係中扮演關鍵潤滑劑。",
+                strengths: ["善解人意、同理心極強", "注重細節、擅長分析與協調", "重視伴侶與夥伴關係"],
+                challenges: ["容易過度敏感、受他人情緒影響", "面對選擇時常猶豫不決", "為了討好別人而委屈自己"],
+                advice: "學會建立健康的心理界線，把照顧好自己的感受放在第一位。你的溫柔是一種強大的力量，而非軟弱。"
+            },
+            3: {
+                archetype: "表達者 • 充滿靈感的藝術家",
+                tags: ["創意表達", "樂觀幽默", "藝術美感"],
+                elementBias: { fire: 25, earth: 5, air: 30, water: 10 },
+                personality: "你就像人群中的小太陽，充滿創意、幽默感與表達慾望。你對世界充滿好奇心，擁有豐富的想像力與藝術細胞，善於透過語言、文字或作品傳遞感染力。",
+                strengths: ["創意無限、思維敏捷", "樂觀開朗、具備感染力", "溝通與表達能力極佳"],
+                challenges: ["容易三分鐘熱度、缺乏專注力", "情緒起伏較大，報喜不報憂", "有時會過度在意他人評價"],
+                advice: "將源源不絕的靈感化為實際行動，練習專注完成一件事。接納自己偶爾的低潮，真實的你同樣迷人。"
+            },
+            4: {
+                archetype: "建設者 • 務實可靠的基石",
+                tags: ["務實穩健", "組織規劃", "責任擔當"],
+                elementBias: { fire: 5, earth: 40, air: 10, water: 10 },
+                personality: "你是腳踏實地的實踐家，重視秩序、安全感與穩定性。你做事有條不紊、責任感極強，喜歡透過一步一腳印的累積，建立穩固可靠的生活與事業根基。",
+                strengths: ["務實可靠、組織能力強", "極具責任感與毅力", "邏輯清晰、善於規劃執行"],
+                challenges: ["容易過度保守、抗拒改變", "有時會鑽牛角尖或過度焦慮", "對自己與他人標準過高"],
+                advice: "在追求安全感的同時，不妨給生活留一點彈性與冒險的空間。學會適時放鬆，享受當下已擁有的成果。"
+            },
+            5: {
+                archetype: "冒險家 • 崇尚自由的探索者",
+                tags: ["自由冒險", "多才多藝", "社交魅力"],
+                elementBias: { fire: 20, earth: 5, air: 35, water: 10 },
+                personality: "自由是你生命中最核心的關鍵字。你熱愛變化、旅行與新鮮事物，討厭一成不變的束縛。你適應力極強、多才多藝，身上總是散發迷人的瀟灑氣息。",
+                strengths: ["適應力強、勇於嘗試新事物", "魅力十足、人際社交廣闊", "思維靈活、不拘泥於傳統"],
+                challenges: ["缺乏定性、容易半途而廢", "有時顯得衝動、逃避承諾", "容易過度放縱感官享受"],
+                advice: "真正的自由來自於自律。當你學會為自己的選擇負起責任，你就能在任何領域都活得自在且閃耀。"
+            },
+            6: {
+                archetype: "關懷者 • 溫暖無私的守護神",
+                tags: ["溫暖療癒", "家庭責任", "美學品味"],
+                elementBias: { fire: 10, earth: 25, air: 10, water: 25 },
+                personality: "你擁有一顆充滿愛與奉獻精神的心，對家庭、朋友與社群有著強烈的責任感。你天生具有療癒他人的特質，對美學與生活品質也有著敏銳的品味。",
+                strengths: ["富有愛心、樂於助人", "審美觀佳、重視生活質感", "忠誠可靠、具備療癒能量"],
+                challenges: ["容易過度干涉他人的人生課題", "背負過多不必要的責任與壓力", "付出時容易期待同等的回報"],
+                advice: "記住「愛自己」是愛人的起點。放下想要拯救所有人的執念，信任每個人都有能力為自己的人生負責。"
+            },
+            7: {
+                archetype: "探索者 • 深邃的真理追尋者",
+                tags: ["深度思考", "洞察真相", "靈性直覺"],
+                elementBias: { fire: 5, earth: 15, air: 25, water: 25 },
+                personality: "你是天生的哲學家與研究者，喜歡探究事物背後的真相與本質。你擁有極強的分析能力、直覺力與洞察力，享受獨處內省來豐富自己的精神世界。",
+                strengths: ["洞察力敏銳、邏輯分析強", "具備深度思考與研究精神", "直覺準確、精神世界豐富"],
+                challenges: ["容易過度多疑、不輕易信任人", "有時顯得冷漠疏離、難以親近", "容易陷入過度思考而延遲行動"],
+                advice: "在理性分析之外，試著敞開心扉感受人與人之間的溫暖。將你的智慧分享出來，能為世界帶來深刻的啟發。"
+            },
+            8: {
+                archetype: "掌權者 • 追求卓越的實業家",
+                tags: ["格局掌控", "商業豐盛", "抗壓執行"],
+                elementBias: { fire: 25, earth: 30, air: 10, water: 5 },
+                personality: "你具備強大的格局、野心與資源整合能力，對物質世界與成就有著敏銳嗅覺。你天生懂得如何運用權力、金錢與人脈達成目標，越挫越勇。",
+                strengths: ["格局宏大、商業與管理能力強", "意志堅定、抗壓性極高", "善於整合資源、創造豐盛"],
+                challenges: ["容易過度執著於金錢與權力", "工作狂傾向、忽略身心與情感需求", "有時顯得強勢、控制慾較強"],
+                advice: "真正的豐盛不僅是物質的累積，更是內心的富足與慈悲。善用你的影響力去造福他人，宇宙會回饋你更多。"
+            },
+            9: {
+                archetype: "人道主義者 • 智慧圓融的夢想家",
+                tags: ["大愛包容", "靈性智慧", "理想願景"],
+                elementBias: { fire: 15, earth: 5, air: 20, water: 30 },
+                personality: "你是九個數字中最具大愛與包容力的靈魂，擁有超越小我的視野與慈悲心。你富有想像力、浪漫且充滿理想，渴望為世界帶來正向的改變。",
+                strengths: ["心胸寬廣、極具同理與大愛", "想像力豐富、具藝術與靈性天賦", "善於啟發與服務他人"],
+                challenges: ["容易過度理想化、脫離現實", "不善於拒絕別人、界線模糊", "容易因現實落差而感到失落"],
+                advice: "讓你的夢想落地生根，從身邊的小事開始實踐理想。學會斷捨離，放下不再適合你的人事物。"
+            }
+        };
+
+        const MASTER_NUMBER_NOTES = {
+            11: "✦ 你帶有「卓越數 11/2」的靈性頻率：直覺敏銳度極高，具備啟發人心與跨界感知的天賦，但神經較敏感，需要學會情緒接地與穩定自我。",
+            22: "✦ 你帶有「卓越數 22/4」的建築大師頻率：同時擁有宏大願景與超強落地執行力，能將抽象夢想化為具規模的現實架構。",
+            33: "✦ 你帶有「卓越數 33/6」的療癒導師頻率：具備強大的無私關懷、教學啟發與藝術療癒能量，切記先滋養自己再去照亮他人。"
+        };
+
+       const GRID_LINES = [
+            { nums: [1, 2, 3], name: "1-2-3 藝術創作線", desc: "直覺與美感極佳，感性豐富、獨立且具創造力。" },
+            { nums: [4, 5, 6], name: "4-5-6 完美主義線", desc: "組織與執行力極強，追求秩序與圓滿，對自我要求高。" },
+            { nums: [7, 8, 9], name: "7-8-9 權力貴人線", desc: "人緣極佳、擅長合作，常有貴人相助並具領導格局。" },
+            { nums: [1, 4, 7], name: "1-4-7 物質務實線", desc: "腳踏實地、重視安全感與實際成果，善於累積資源。" },
+            { nums: [2, 5, 8], name: "2-5-8 感情表達線", desc: "情感豐富、善於溝通表達，人際互動熱絡具感染力。" },
+            { nums: [3, 6, 9], name: "3-6-9 智慧靈性線", desc: "思維敏捷、富有想像力與智慧，具備強大的學習洞察力。" },
+            { nums: [1, 5, 9], name: "1-5-9 事業工作線", desc: "行動力與企圖心旺盛，設定目標便會全力以赴實現。" },
+            { nums: [3, 5, 7], name: "3-5-7 人緣魅力線", desc: "天生散發迷人魅力，擅長社交與表達，容易獲得喜愛。" }
+        ];
+
+        const NODE_COORDS = {
+            1: { x: 50, y: 250 }, 2: { x: 50, y: 150 }, 3: { x: 50, y: 50 },
+            4: { x: 150, y: 250 }, 5: { x: 150, y: 150 }, 6: { x: 150, y: 50 },
+            7: { x: 250, y: 250 }, 8: { x: 250, y: 150 }, 9: { x: 250, y: 50 }
+        };
+
+        // 12 星座資料（符號均附加 \uFE0E 防止 iOS 轉成彩色 Emoji）
+        const ZODIAC_SIGNS = [
+            { signName: "牡羊座", signSymbol: "♈\uFE0E", element: "火象", modality: "開創", ruler: "火星", trait: "熱情衝鋒、直率勇敢、充滿開創爆發力" },
+            { signName: "金牛座", signSymbol: "♉\uFE0E", element: "土象", modality: "固定", ruler: "金星", trait: "穩健務實、重視感官美學、堅毅執著" },
+            { signName: "雙子座", signSymbol: "♊\uFE0E", element: "風象", modality: "變動", ruler: "水星", trait: "機智靈活、好奇善變、資訊傳遞與溝通力強" },
+            { signName: "巨蟹座", signSymbol: "♋\uFE0E", element: "水象", modality: "開創", ruler: "月亮", trait: "溫柔念舊、情感豐沛、極具保護與照顧欲" },
+            { signName: "獅子座", signSymbol: "♌\uFE0E", element: "火象", modality: "固定", ruler: "太陽", trait: "自信耀眼、慷慨大方、天生渴望舞台與榮耀" },
+            { signName: "處女座", signSymbol: "♍\uFE0E", element: "土象", modality: "變動", ruler: "水星", trait: "細膩分析、追求完美、務實服務與秩序感強" },
+            { signName: "天秤座", signSymbol: "♎\uFE0E", element: "風象", modality: "開創", ruler: "金星", trait: "優雅和諧、擅長社交平衡、重視公平與美感" },
+            { signName: "天蠍座", signSymbol: "♏\uFE0E", element: "水象", modality: "固定", ruler: "冥王星", trait: "深邃敏銳、意志極強、擁有浴火重生的洞察力" },
+            { signName: "射手座", signSymbol: "♐\uFE0E", element: "火象", modality: "變動", ruler: "木星", trait: "樂觀豁達、追尋真理自由、熱愛探索遠方" },
+            { signName: "摩羯座", signSymbol: "♑\uFE0E", element: "土象", modality: "開創", ruler: "土星", trait: "自律嚴謹、企圖心強、擅長長期規劃與攀登高峰" },
+            { signName: "水瓶座", signSymbol: "♒\uFE0E", element: "風象", modality: "固定", ruler: "天王星", trait: "前衛獨立、理性客觀、充滿革新與人道主義精神" },
+            { signName: "雙魚座", signSymbol: "♓\uFE0E", element: "水象", modality: "變動", ruler: "海王星", trait: "浪漫慈悲、想像力無邊、極具靈性與藝術共情力" }
+        ];
+
+        // 紫微星曜資料庫 (含 14 主星 + 重要吉煞輔星)
+        const ZIWEI_STARS_DATA = {
+            "紫微": { element: "陰土", archetype: "帝王尊星", trait: "尊貴大氣、領導統御力強、自尊心高，喜歡掌控全局並照顧部屬。" },
+            "天機": { element: "陰木", archetype: "智慧軍師", trait: "思維敏捷、足智多謀、善於分析策劃，好奇心強但容易思慮過多。" },
+            "太陽": { element: "陽火", archetype: "博愛領袖", trait: "熱情開朗、樂於付出、光明磊落，具奉獻精神與公眾影響力。" },
+            "武曲": { element: "陰金", archetype: "剛毅財星", trait: "果斷剛毅、重義氣、執行力與理財能力極強，務實不喜空談。" },
+            "天同": { element: "陽水", archetype: "福氣赤子", trait: "溫和善良、知足常樂、人緣極佳，重視生活享受與心靈平靜。" },
+            "廉貞": { element: "陰火", archetype: "次桃花與政治星", trait: "聰明幹練、敢愛敢恨、公關交際手腕高明，帶有獨特藝術與叛逆氣質。" },
+            "天府": { element: "陽土", archetype: "南斗帝王庫星", trait: "穩重包容、善於守成與理財，格局宏大、處變不驚，具領導風範。" },
+            "太陰": { element: "陰水", archetype: "溫柔母性財星", trait: "細膩溫柔、重視內在美學與家庭，思慮周密、具潛在的積蓄能量。" },
+            "貪狼": { element: "陽木", archetype: "第一桃花與慾望星", trait: "多才多藝、交際廣闊、充滿魅力與企圖心，勇於追求物質與靈性突破。" },
+            "巨門": { element: "陰水", archetype: "暗星與口才星", trait: "觀察入微、口才犀利、善於研究專業領域，追求真相但易多疑。" },
+            "天相": { element: "陽水", archetype: "印星宰相", trait: "斯文有禮、謹慎忠誠、注重形象與平衡，是極佳的輔佐與協調人才。" },
+            "天梁": { element: "陽土", archetype: "蔭星長者", trait: "成熟穩重、樂善好施、具宗教哲學慧根與逢凶化吉的長者風範。" },
+            "七殺": { element: "陰金", archetype: "肅殺將星", trait: "獨立果決、勇於開創冒險、不畏艱難，人生充滿戲劇性的突破與開拓。" },
+            "破軍": { element: "陰水", archetype: "先鋒戰將", trait: "破舊立新、創意十足、行動力極快，喜歡挑戰現狀並開創全新局面。" },
+            "左輔": { element: "陽土", archetype: "平輩貴人星", trait: "主平輩助力、忠誠輔佐與組織協調能力，能強化同宮主星格局。" },
+            "右弼": { element: "陰水", archetype: "機智貴人星", trait: "主異性或暗中助力、圓融變通與幕後策劃能力，人緣助力強。" },
+            "文昌": { element: "陽金", archetype: "正途科甲星", trait: "主典章制度、正統學術、文書考運與理性思辨。" },
+            "文曲": { element: "陰水", archetype: "才藝口才星", trait: "主詩詞藝術、口才辯才、靈感創意與異路功名。" },
+            "天魁": { element: "陽火", archetype: "陽貴人星", trait: "主明面貴人、長輩提攜與逢凶化吉的機會。" },
+            "天鉞": { element: "陰火", archetype: "陰貴人星", trait: "主暗中貴人、女性長輩或機緣巧合之助。" },
+            "祿存": { element: "陰土", archetype: "爵祿財星", trait: "主穩健積財、節儉守成與解厄制化之力。" },
+            "天馬": { element: "陽火", archetype: "驛馬動星", trait: "主奔波遷動、外地發展與靈活生財（遇祿存為祿馬交馳）。" },
+            "擎羊": { element: "陽金", archetype: "刑傷剛烈煞星", trait: "主直率衝勁、果斷開創，但易急躁衝動或有突發阻礙。" },
+            "陀羅": { element: "陰金", archetype: "糾纏毅力煞星", trait: "主深思熟慮、耐力持久，但也易拖延糾結、反覆磨練。" },
+            "火星": { element: "陽火", archetype: "爆發行動煞星", trait: "主雷厲風行、突發奇想與瞬間爆發力，需防性急。" },
+            "鈴星": { element: "陰火", archetype: "深沉耐力煞星", trait: "主冷靜忍耐、謀定後動，內心剛毅不易輕易表露。" },
+            "地空": { element: "陰火", archetype: "靈性空亡星", trait: "主天馬行空、哲學宗教與非傳統思維，物質面宜務實規劃。" },
+            "地劫": { element: "陽火", archetype: "波動突破星", trait: "主破格創新、跳脫框架，人生較易有起伏轉折，適合創意或靈性領域。" },
+            "空宮": { element: "借對宮星曜", archetype: "高可塑性變色龍", trait: "此宮無正曜主星，代表心胸開放、彈性極高，受環境與對宮星曜能量影響深遠。" }
+        };
+
+        const BRANCH_ORDER = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+        const BRANCH_GRID_POS = {
+            "巳": { r: 1, c: 1 }, "午": { r: 1, c: 2 }, "未": { r: 1, c: 3 }, "申": { r: 1, c: 4 },
+            "辰": { r: 2, c: 1 },                                               "酉": { r: 2, c: 4 },
+            "卯": { r: 3, c: 1 },                                               "戌": { r: 3, c: 4 },
+            "寅": { r: 4, c: 1 }, "丑": { r: 4, c: 2 }, "子": { r: 4, c: 3 }, "亥": { r: 4, c: 4 }
+        };
+
+        /* ============================================================================
+           第二部分：三大精準核心演算法引擎
+           ============================================================================ */
+
+        // --- 引擎 1：生命靈數 ---
+        function reduceToSingleDigit(num) {
+            while (num > 9) {
+                num = String(num).split('').reduce((acc, d) => acc + parseInt(d, 10), 0);
+            }
+            return num;
+        }
+
+        function calculateNumerology(dateStr) {
+            const [yearStr, monthStr, dayStr] = dateStr.split('-');
+            const day = parseInt(dayStr, 10);
+
+            const rawDigits = (yearStr + monthStr + dayStr).split('').map(d => parseInt(d, 10)).filter(d => d > 0);
+            const firstSum = (yearStr + monthStr + dayStr).split('').reduce((acc, d) => acc + parseInt(d, 10), 0);
+
+            let talentDigits = [];
+            let mainNumber = firstSum;
+            let formulaSteps = [`${firstSum}`];
+            let masterNumber = [11, 22, 33].includes(firstSum) ? firstSum : null;
+
+            if (firstSum > 9) {
+                talentDigits = String(firstSum).split('').map(d => parseInt(d, 10));
+                while (mainNumber > 9) {
+                    mainNumber = String(mainNumber).split('').reduce((acc, d) => acc + parseInt(d, 10), 0);
+                    formulaSteps.push(`${mainNumber}`);
+                    if (!masterNumber && [11, 22, 33].includes(mainNumber)) {
+                        masterNumber = mainNumber;
+                    }
+                }
+            } else {
+                talentDigits = [0, firstSum];
+            }
+
+            const birthdayNumber = reduceToSingleDigit(day);
+            const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
+            rawDigits.forEach(d => counts[d]++);
+            talentDigits.forEach(d => { if (d >= 1 && d <= 9) counts[d]++; });
+            counts[mainNumber]++;
+
+            const missingNumbers = [];
+            for (let i = 1; i <= 9; i++) {
+                if (counts[i] === 0) missingNumbers.push(i);
+            }
+
+            const activeLines = GRID_LINES.filter(line => line.nums.every(n => counts[n] > 0));
+
+            return {
+                dateStr,
+                formula: formulaSteps.join(' → '),
+                talentDigits,
+                mainNumber,
+                masterNumber,
+                birthdayNumber,
+                missingNumbers,
+                counts,
+                activeLines
+            };
+        }
+
+        // --- 引擎 2：西洋占星 (NASA 等級 Astronomy Engine) ---
+        function calculateAstrology(year, month, day, hour, minute, lon, lat, tzOffset) {
+            if (typeof Astronomy === 'undefined') {
+                throw new Error('天文星曆引擎 (astronomy-engine) 尚未載入完成，請確認網路連線後重新整理。');
+            }
+
+            const norm360 = (deg) => ((deg % 360) + 360) % 360;
+            const deg2rad = Math.PI / 180;
+            const rad2deg = 180 / Math.PI;
+
+            // 依所選城市時區精準轉換成 UTC 時間（不受使用者手機當地時區影響）
+            const utcMs = Date.UTC(year, month - 1, day, hour, minute, 0) - tzOffset * 3600 * 1000;
+            const birthDate = new Date(utcMs);
+            const time = Astronomy.MakeTime(birthDate);
+            const timePlus = Astronomy.MakeTime(new Date(utcMs + 2 * 3600 * 1000)); // +2小時判斷逆行
+
+            // 取得地心視黃道經度 (回歸黃道 Tropical True Ecliptic of Date)
+            const getGeoLon = (bodyKey, astroTime) => {
+                if (bodyKey === 'Sun') return norm360(Astronomy.SunPosition(astroTime).elon);
+                if (bodyKey === 'Moon') return norm360(Astronomy.EclipticGeoMoon(astroTime).lon);
+                const body = Astronomy.Body[bodyKey] || bodyKey;
+                const vec = Astronomy.GeoVector(body, astroTime, true);
+                return norm360(Astronomy.Ecliptic(vec).elon);
+            };
+
+            // 恆星時 (GMST -> LST/RAMC) 與真黃赤交角，計算上升點 (ASC) 與天頂 (MC)
+            const gmstHours = Astronomy.SiderealTime(time);
+            const lstDeg = norm360(gmstHours * 15 + lon);
+            const lstRad = lstDeg * deg2rad;
+            const epsDeg = (Astronomy.e_tilt && Astronomy.e_tilt(time)) ? Astronomy.e_tilt(time).tobl : 23.4393;
+            const epsRad = epsDeg * deg2rad;
+            const latRad = lat * deg2rad;
+
+            const ascDeg = norm360(
+                Math.atan2(
+                    Math.cos(lstRad),
+                    -(Math.sin(lstRad) * Math.cos(epsRad) + Math.tan(latRad) * Math.sin(epsRad))
+                ) * rad2deg
+            );
+            const mcDeg = norm360(
+                Math.atan2(
+                    Math.sin(lstRad),
+                    Math.cos(lstRad) * Math.cos(epsRad)
+                ) * rad2deg
+            );
+
+            // 等宮制推算落入宮位 (第1宮起點為 ASC)
+            const getHouseNum = (lonDeg) => Math.floor(norm360(lonDeg - ascDeg) / 30) + 1;
+
+            const buildPoint = (meta, lonDeg, isRetrograde = false, houseOverride = null) => {
+                const idx = Math.floor(lonDeg / 30) % 12;
+                const sign = ZODIAC_SIGNS[idx];
+                const degFloat = lonDeg % 30;
+                const degInSign = Math.floor(degFloat);
+                const minInSign = Math.floor((degFloat - degInSign) * 60);
+                return {
+                    key: meta.key,
+                    planetName: meta.planetName,
+                    planetSymbol: meta.planetSymbol,
+                    role: meta.role,
+                    color: meta.color,
+                    isAxis: !!meta.isAxis,
+                    signIdx: idx,
+                    signName: sign.signName,
+                    signSymbol: sign.signSymbol,
+                    element: sign.element,
+                    modality: sign.modality,
+                    ruler: sign.ruler,
+                    trait: sign.trait,
+                    deg: lonDeg,
+                    degInSign,
+                    minInSign,
+                    house: houseOverride || getHouseNum(lonDeg),
+                    retrograde: isRetrograde
+                };
+            };
+
+            const bodySpecs = [
+                { key: "Sun",     planetName: "太陽", planetSymbol: "☉\uFE0E", role: "核心自我與生命目標",     color: "#fbbf24" },
+                { key: "Moon",    planetName: "月亮", planetSymbol: "☽\uFE0E", role: "內在情緒與安全感需求",   color: "#e2e8f0" },
+                { key: "Mercury", planetName: "水星", planetSymbol: "☿\uFE0E", role: "思維邏輯與溝通表達",     color: "#38bdf8" },
+                { key: "Venus",   planetName: "金星", planetSymbol: "♀\uFE0E", role: "愛情審美與價值吸引",     color: "#f472b6" },
+                { key: "Mars",    planetName: "火星", planetSymbol: "♂\uFE0E", role: "行動魄力與慾望推進",     color: "#f87171" },
+                { key: "Jupiter", planetName: "木星", planetSymbol: "♃\uFE0E", role: "幸運擴張與人生機遇",     color: "#a78bfa" },
+                { key: "Saturn",  planetName: "土星", planetSymbol: "♄\uFE0E", role: "責任考驗與長遠成就",     color: "#cbd5e1" },
+                { key: "Uranus",  planetName: "天王星", planetSymbol: "♅\uFE0E", role: "革新獨立與突發變革",   color: "#2dd4bf" },
+                { key: "Neptune", planetName: "海王星", planetSymbol: "♆\uFE0E", role: "夢境靈感與直覺慈悲",   color: "#60a5fa" },
+                { key: "Pluto",   planetName: "冥王星", planetSymbol: "♇\uFE0E", role: "深層轉化與重生力量",   color: "#c084fc" }
+            ];
+
+            const planetPoints = bodySpecs.map(spec => {
+                const lonNow = getGeoLon(spec.key, time);
+                let isRetro = false;
+                if (spec.key !== 'Sun' && spec.key !== 'Moon') {
+                    const lonNext = getGeoLon(spec.key, timePlus);
+                    const delta = ((lonNext - lonNow + 540) % 360) - 180;
+                    isRetro = delta < 0;
+                }
+                return buildPoint(spec, lonNow, isRetro);
+            });
+
+            const ascPoint = buildPoint(
+                { key: "Asc", planetName: "上升", planetSymbol: "ASC", role: "外在人格面具與第一印象", color: "#fb7185", isAxis: true },
+                ascDeg, false, 1
+            );
+            const mcPoint = buildPoint(
+                { key: "MC", planetName: "天頂", planetSymbol: "MC", role: "社會定位與事業最高志業", color: "#34d399", isAxis: true },
+                mcDeg, false, 10
+            );
+
+            // 列表順序：太陽、月亮、上升、水星、金星、火星、木星、土星、天王、海王、冥王、天頂
+            const planets = [
+                planetPoints[0],
+                planetPoints[1],
+                ascPoint,
+                ...planetPoints.slice(2),
+                mcPoint
+            ];
+
+            // 統計四元素權重（太陽月亮上升權重最高，內行星次之，外行星輔助）
+            const elements = { "火象": 0, "土象": 0, "風象": 0, "水象": 0 };
+            const weights = { Sun: 3, Moon: 3, Asc: 3, Mercury: 2, Venus: 2, Mars: 2, Jupiter: 1, Saturn: 1, Uranus: 1, Neptune: 1, Pluto: 1, MC: 1 };
+            planets.forEach(p => {
+                elements[p.element] += (weights[p.key] || 1);
+            });
+            const dominantElement = Object.entries(elements).sort((a, b) => b[1] - a[1])[0][0];
+
+            return { planets, wheelPlanets: planetPoints, ascDeg, mcDeg, elements, dominantElement };
+        }
+
+        // --- 引擎 3：紫微斗數 (iztro 專業開源排盤庫) ---
+        function hourToTimeIndex(hour) {
+            if (hour === 0) return 0;   // 早子時 00:00~00:59
+            if (hour === 23) return 12; // 晚子時 23:00~23:59
+            return Math.floor((hour + 1) / 2); // 丑=1 .. 亥=11
+        }
+
+        function calculateZiWei(year, month, day, hour, gender) {
+            if (typeof iztro === 'undefined' || !iztro.astro) {
+                throw new Error('紫微斗數引擎 (iztro) 尚未載入完成，請確認網路連線後重新整理。');
+            }
+
+            // 採用主流紫微斗數規則：農曆正月初一換年干支
+            if (typeof iztro.astro.config === 'function') {
+                iztro.astro.config({ yearDivide: 'normal' });
+            }
+
+            const solarStr = `${year}-${month}-${day}`;
+            const timeIndex = hourToTimeIndex(hour);
+            const chart = iztro.astro.bySolar(solarStr, timeIndex, gender, true, 'zh-TW');
+
+            // 擷取生年四化 (從盤面星曜自動同步，確保 100% 一致)
+            const siHuaMap = { "祿": null, "權": null, "科": null, "忌": null };
+            chart.palaces.forEach(p => {
+                [...(p.majorStars || []), ...(p.minorStars || [])].forEach(s => {
+                    if (s.mutagen && siHuaMap.hasOwnProperty(s.mutagen)) {
+                        siHuaMap[s.mutagen] = { star: s.name, palace: p.name };
+                    }
+                });
+            });
+
+            const findPalace = (names) => chart.palaces.find(p => names.includes(p.name));
+            const mingPalace = findPalace(["命宮", "命宫"]) || chart.palaces[0];
+            const shenPalace = chart.palaces.find(p => p.isBodyPalace) || mingPalace;
+
+            // 若某宮無主星，取得對宮 (地支相差6位)
+            const getOppositePalace = (palace) => {
+                const idx = BRANCH_ORDER.indexOf(palace.earthlyBranch);
+                const oppBranch = BRANCH_ORDER[(idx + 6) % 12];
+                return chart.palaces.find(p => p.earthlyBranch === oppBranch);
+            };
+
+            const mingOpposite = getOppositePalace(mingPalace);
+            const mingMajor = mingPalace.majorStars || [];
+            const isMingEmpty = mingMajor.length === 0;
+            const effectiveMingMajor = isMingEmpty ? (mingOpposite?.majorStars || []) : mingMajor;
+
+            const mingStarsText = !isMingEmpty
+                ? mingMajor.map(s => s.name + (s.mutagen ? `[化${s.mutagen}]` : '')).join('、')
+                : `空宮（借對宮：${effectiveMingMajor.map(s => s.name).join('、') || '無'}）`;
+
+            // 取得干支年 (chineseDate 格式如 "乙亥 甲申 己卯 庚午")
+            const ganZhiYear = (chart.chineseDate || '').split(' ')[0] || '';
+
+            return {
+                raw: chart,
+                solarDate: chart.solarDate,
+                lunarDate: chart.lunarDate,
+                chineseDate: chart.chineseDate,
+                ganZhiYear,
+                zodiac: chart.zodiac,
+                time: chart.time,
+                timeRange: chart.timeRange,
+                fiveElementsClass: chart.fiveElementsClass,
+                soulStar: chart.soul,
+                bodyStar: chart.body,
+                gender: chart.gender,
+                palaces: chart.palaces,
+                mingPalace,
+                shenPalace,
+                isMingEmpty,
+                effectiveMingMajor,
+                mingStarsText,
+                siHuaMap,
+                getOppositePalace,
+                findPalace
+            };
+        }
+
+        /* ============================================================================
+           第三部分：三維命理融合分析引擎
+           ============================================================================ */
+        function generateFusionAnalysis(numRes, astroRes, ziweiRes) {
+            const numData = NUMEROLOGY_DATA[numRes.mainNumber];
+            const getP = (k) => astroRes.planets.find(p => p.key === k);
+            const sun = getP("Sun");
+            const moon = getP("Moon");
+            const asc = getP("Asc");
+            const venus = getP("Venus");
+            const mars = getP("Mars");
+            const mc = getP("MC");
+
+            const primaryStarName = ziweiRes.effectiveMingMajor.length > 0
+                ? ziweiRes.effectiveMingMajor[0].name
+                : "空宮";
+            const ziweiStarInfo = ZIWEI_STARS_DATA[primaryStarName] || ZIWEI_STARS_DATA["空宮"];
+
+            const guanLu = ziweiRes.findPalace(["官祿", "官禄"]);
+            const caiBo = ziweiRes.findPalace(["財帛", "财帛"]);
+            const fuQi = ziweiRes.findPalace(["夫妻"]);
+
+            const describePalaceStars = (palace) => {
+                if (!palace) return "待探索";
+                if (palace.majorStars && palace.majorStars.length > 0) {
+                    return palace.majorStars.map(s => s.name + (s.mutagen ? `化${s.mutagen}` : '')).join('、');
+                }
+                const opp = ziweiRes.getOppositePalace(palace);
+                const oppNames = opp?.majorStars?.map(s => s.name).join('、');
+                return oppNames ? `空宮（借對宮${oppNames}）` : "空宮（彈性高）";
+            };
+
+            // 五大維度能量指標
+            const scores = {
+                "開創領導力": 42,
+                "智慧洞察力": 42,
+                "情感共情力": 42,
+                "務實執行力": 42,
+                "社交變通力": 42
+            };
+
+            if ([1, 8].includes(numRes.mainNumber)) scores["開創領導力"] += 28;
+            if ([7, 9].includes(numRes.mainNumber)) scores["智慧洞察力"] += 28;
+            if ([2, 6, 9].includes(numRes.mainNumber)) scores["情感共情力"] += 28;
+            if ([4, 8].includes(numRes.mainNumber)) scores["務實執行力"] += 28;
+            if ([3, 5].includes(numRes.mainNumber)) scores["社交變通力"] += 28;
+
+            if (astroRes.dominantElement === "火象") scores["開創領導力"] += 20;
+            if (astroRes.dominantElement === "風象") { scores["智慧洞察力"] += 15; scores["社交變通力"] += 15; }
+            if (astroRes.dominantElement === "水象") scores["情感共情力"] += 20;
+            if (astroRes.dominantElement === "土象") scores["務實執行力"] += 20;
+
+            if (["紫微", "太陽", "七殺", "破軍"].includes(primaryStarName)) scores["開創領導力"] += 18;
+            if (["天機", "巨門", "天梁"].includes(primaryStarName)) scores["智慧洞察力"] += 18;
+            if (["太陰", "天同", "天相"].includes(primaryStarName)) scores["情感共情力"] += 18;
+            if (["武曲", "天府"].includes(primaryStarName)) scores["務實執行力"] += 18;
+            if (["貪狼", "廉貞", "空宮"].includes(primaryStarName)) scores["社交變通力"] += 18;
+
+            Object.keys(scores).forEach(k => { scores[k] = Math.min(98, scores[k]); });
+
+            // 東西方共振指數
+            const numYang = (numData.elementBias.fire + numData.elementBias.air) >= (numData.elementBias.earth + numData.elementBias.water);
+            const astroYang = ["火象", "風象"].includes(astroRes.dominantElement);
+            const baseResonance = (numYang === astroYang) ? 93 : 86;
+            const resonanceScore = Math.min(99, baseResonance + Math.min(6, numRes.activeLines.length * 2));
+
+            // 深度三段跨界融合解析
+            const luInfo = ziweiRes.siHuaMap["祿"] ? `${ziweiRes.siHuaMap["祿"].star}化祿（落${ziweiRes.siHuaMap["祿"].palace}）` : "生年化祿";
+            const quanInfo = ziweiRes.siHuaMap["權"] ? `${ziweiRes.siHuaMap["權"].star}化權（落${ziweiRes.siHuaMap["權"].palace}）` : "生年化權";
+            const jiInfo = ziweiRes.siHuaMap["忌"] ? `${ziweiRes.siHuaMap["忌"].star}化忌（落${ziweiRes.siHuaMap["忌"].palace}）` : "生年化忌";
+
+            const personaText = `你的靈魂底色是「主命數 ${numRes.mainNumber} 號（${numData.archetype}）」${numRes.masterNumber ? `，並共振著卓越數 ${numRes.masterNumber} 的高頻潛能` : ''}；西洋占星則呈現「太陽${sun.signName}（第${sun.house}宮）」與「上升${asc.signName}」，在紫微斗數中屬於「${ziweiRes.fiveElementsClass} • ${ziweiRes.mingStarsText}」的命格。這代表你在外在第一印象展現出${asc.signName}的${asc.trait.split('、')[0]}特質與${primaryStarName}星的${ziweiStarInfo.archetype}風範；而內心深處由 ${numRes.mainNumber} 號人的「${numData.tags.join('、')}」驅動。中年後你將逐漸活出後天身宮（${ziweiRes.shenPalace.name}）的能量重心。`;
+
+            const linesText = numRes.activeLines.length > 0
+                ? `九宮格啟動了「${numRes.activeLines.map(l => l.name).join('、')}」`
+                : `九宮格呈現無連線的自由高彈性狀態`;
+
+            const careerText = `在事業與財富維度上，你的${linesText}，形塑出獨特的做事節奏；占星「火星${mars.signName}（第${mars.house}宮）」決定你的行動推進力，而「天頂 ${mc.signName}」指向你的社會成就舞台。對應紫微斗數的官祿宮【${describePalaceStars(guanLu)}】與財帛宮【${describePalaceStars(caiBo)}】，配合「${luInfo}」與「${quanInfo}」的助力，非常適合發揮「${numData.strengths[0]}」來建立長期專業護城河。`;
+
+            const loveText = `在情感依戀與心靈修煉方面，占星「月亮${moon.signName}（第${moon.house}宮）」揭示你內心最真實的安全感需求，「金星${venus.signName}」主導你的愛情審美與吸引力，與紫微夫妻宮【${describePalaceStars(fuQi)}】的伴侶互動模式相互呼應。同時，靈數提醒你留意「${numData.challenges[0]}」的成長功課，這正與紫微「${jiInfo}」所指出的深層執著點遙相輝映——懂得在該領域鬆開過度控制，人生與親密關係會更順暢豐盛。`;
+
+            return { scores, resonanceScore, personaText, careerText, loveText };
+        }
+
+        /* ============================================================================
+           第四部分：視覺化渲染 (九宮格 SVG / 占星黃道星盤 SVG / 紫微 4x4 互動方盤)
+           ============================================================================ */
+
+        // 1. 生命靈數九宮格 SVG
+        function renderGridSVG(counts, activeLines) {
+            const linesLayer = document.getElementById('grid-lines-layer');
+            const nodesLayer = document.getElementById('grid-nodes-layer');
+            linesLayer.innerHTML = '';
+            nodesLayer.innerHTML = '';
+
+            activeLines.forEach(line => {
+                const start = NODE_COORDS[line.nums[0]];
+                const end = NODE_COORDS[line.nums[2]];
+                const lineEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                lineEl.setAttribute('x1', start.x);
+                lineEl.setAttribute('y1', start.y);
+                lineEl.setAttribute('x2', end.x);
+                lineEl.setAttribute('y2', end.y);
+                lineEl.setAttribute('stroke', 'rgba(251, 191, 36, 0.55)');
+                lineEl.setAttribute('stroke-width', '4');
+                lineEl.setAttribute('stroke-linecap', 'round');
+                linesLayer.appendChild(lineEl);
+            });
+
+            for (let num = 1; num <= 9; num++) {
+                const { x, y } = NODE_COORDS[num];
+                const count = counts[num];
+                if (count > 0) {
+                    const maxCircles = Math.min(count, 4);
+                    for (let c = 0; c < maxCircles; c++) {
+                        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                        circle.setAttribute('cx', x);
+                        circle.setAttribute('cy', y);
+                        circle.setAttribute('r', 21 + c * 5);
+                        circle.setAttribute('fill', c === 0 ? 'rgba(251, 191, 36, 0.16)' : 'none');
+                        circle.setAttribute('stroke', '#fbbf24');
+                        circle.setAttribute('stroke-width', c === 0 ? '2' : '1.2');
+                        circle.setAttribute('stroke-opacity', String(1 - c * 0.2));
+                        nodesLayer.appendChild(circle);
+                    }
+                }
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', x);
+                text.setAttribute('y', y + 7);
+                text.setAttribute('text-anchor', 'middle');
+                text.setAttribute('font-family', '"Cinzel", serif');
+                text.setAttribute('font-size', '22');
+                text.setAttribute('font-weight', 'bold');
+                text.setAttribute('fill', count > 0 ? '#fef3c7' : '#475569');
+                text.textContent = num;
+                nodesLayer.appendChild(text);
+            }
+        }
+
+        // 2. 西洋占星十二宮黃道星盤 SVG (含防重疊角度偏移演算法)
+        function renderAstrologyWheel(astroRes) {
+            const svg = document.getElementById('astro-wheel-svg');
+            svg.innerHTML = '';
+            const cx = 200, cy = 200;
+            const rOuter = 188, rZodiac = 156, rPlanetRing = 128, rInner = 64;
+            const ascDeg = astroRes.ascDeg;
+
+            const createSvgEl = (tag, attrs) => {
+                const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+                for (const k in attrs) el.setAttribute(k, attrs[k]);
+                return el;
+            };
+
+            // ASC 固定左側 (180度)，逆時針排列黃道與宮位
+            const toScreenRad = (zodiacDeg) => ((180 - (zodiacDeg - ascDeg)) * Math.PI) / 180;
+
+            // 同心圓
+            svg.appendChild(createSvgEl('circle', { cx, cy, r: rOuter, fill: 'rgba(13,18,36,0.85)', stroke: 'rgba(129,140,248,0.45)', 'stroke-width': 2 }));
+            svg.appendChild(createSvgEl('circle', { cx, cy, r: rZodiac, fill: 'none', stroke: 'rgba(129,140,248,0.35)', 'stroke-width': 1.5 }));
+            svg.appendChild(createSvgEl('circle', { cx, cy, r: rInner, fill: 'rgba(13,18,36,0.92)', stroke: 'rgba(251,191,36,0.35)', 'stroke-width': 1.5 }));
+
+            // 12 星座外環
+            const elementColors = { "火象": "#f87171", "土象": "#34d399", "風象": "#fbbf24", "水象": "#60a5fa" };
+            for (let i = 0; i < 12; i++) {
+                const startDeg = i * 30;
+                const midDeg = startDeg + 15;
+                const rad1 = toScreenRad(startDeg);
+                const radMid = toScreenRad(midDeg);
+
+                svg.appendChild(createSvgEl('line', {
+                    x1: cx + rZodiac * Math.cos(rad1),
+                    y1: cy + rZodiac * Math.sin(rad1),
+                    x2: cx + rOuter * Math.cos(rad1),
+                    y2: cy + rOuter * Math.sin(rad1),
+                    stroke: 'rgba(129,140,248,0.35)', 'stroke-width': 1
+                }));
+
+                const rText = (rOuter + rZodiac) / 2;
+                const sign = ZODIAC_SIGNS[i];
+                const txt = createSvgEl('text', {
+                    x: cx + rText * Math.cos(radMid),
+                    y: cy + rText * Math.sin(radMid) + 5,
+                    'text-anchor': 'middle',
+                    fill: elementColors[sign.element],
+                    'font-size': '15',
+                    'font-weight': 'bold',
+                    class: 'astro-sym'
+                });
+                txt.textContent = sign.signSymbol;
+                svg.appendChild(txt);
+            }
+
+            // 12 宮位線 (等宮制)
+            for (let h = 0; h < 12; h++) {
+                const hDeg = ascDeg + h * 30;
+                const rad = toScreenRad(hDeg);
+                const isMainAxis = (h === 0 || h === 6);
+                svg.appendChild(createSvgEl('line', {
+                    x1: cx + rInner * Math.cos(rad),
+                    y1: cy + rInner * Math.sin(rad),
+                    x2: cx + rZodiac * Math.cos(rad),
+                    y2: cy + rZodiac * Math.sin(rad),
+                    stroke: isMainAxis ? 'rgba(251,191,36,0.75)' : 'rgba(148,163,184,0.2)',
+                    'stroke-width': isMainAxis ? 1.8 : 1,
+                    'stroke-dasharray': isMainAxis ? 'none' : '3,3'
+                }));
+
+                const midRad = toScreenRad(hDeg + 15);
+                const hTxt = createSvgEl('text', {
+                    x: cx + (rInner + 13) * Math.cos(midRad),
+                    y: cy + (rInner + 13) * Math.sin(midRad) + 3.5,
+                    'text-anchor': 'middle',
+                    fill: 'rgba(148,163,184,0.65)',
+                    'font-size': '9.5'
+                });
+                hTxt.textContent = h + 1;
+                svg.appendChild(hTxt);
+            }
+
+            // 標示 ASC / DSC / MC 軸線
+            const mcRad = toScreenRad(astroRes.mcDeg);
+            svg.appendChild(createSvgEl('line', {
+                x1: cx + rInner * Math.cos(mcRad),
+                y1: cy + rInner * Math.sin(mcRad),
+                x2: cx + rZodiac * Math.cos(mcRad),
+                y2: cy + rZodiac * Math.sin(mcRad),
+                stroke: 'rgba(52,211,153,0.65)', 'stroke-width': 1.5
+            }));
+
+            const addAxisBadge = (rad, label, color) => {
+                const bx = cx + (rOuter + 1) * Math.cos(rad);
+                const by = cy + (rOuter + 1) * Math.sin(rad);
+                const g = createSvgEl('g', {});
+                g.appendChild(createSvgEl('rect', {
+                    x: bx - 13, y: by - 7, width: 26, height: 14, rx: 4,
+                    fill: '#0f172a', stroke: color, 'stroke-width': 1.2
+                }));
+                const t = createSvgEl('text', {
+                    x: bx, y: by + 3.5, 'text-anchor': 'middle',
+                    fill: color, 'font-size': '8', 'font-weight': 'bold'
+                });
+                t.textContent = label;
+                g.appendChild(t);
+                svg.appendChild(g);
+            };
+            addAxisBadge(toScreenRad(ascDeg), 'ASC', '#fb7185');
+            addAxisBadge(mcRad, 'MC', '#34d399');
+
+            // 計算行星防重疊顯示角度
+            const sorted = [...astroRes.wheelPlanets]
+                .map(p => ({ ...p, displayDeg: p.deg }))
+                .sort((a, b) => a.deg - b.deg);
+
+            const minSep = 13;
+            for (let pass = 0; pass < 4; pass++) {
+                for (let i = 0; i < sorted.length; i++) {
+                    const curr = sorted[i];
+                    const next = sorted[(i + 1) % sorted.length];
+                    let diff = (next.displayDeg - curr.displayDeg + 360) % 360;
+                    if (diff < minSep) {
+                        const push = (minSep - diff) / 2;
+                        curr.displayDeg = (curr.displayDeg - push + 360) % 360;
+                        next.displayDeg = (next.displayDeg + push) % 360;
+                    }
+                }
+            }
+
+            // 繪製內圈主要相位線 (太陽~土星為主，避免線條過度凌亂)
+            const aspectBodies = sorted.filter(p => ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"].includes(p.key));
+            for (let i = 0; i < aspectBodies.length; i++) {
+                for (let j = i + 1; j < aspectBodies.length; j++) {
+                    const p1 = aspectBodies[i], p2 = aspectBodies[j];
+                    let diff = Math.abs(p1.deg - p2.deg);
+                    if (diff > 180) diff = 360 - diff;
+
+                    let aspectColor = null;
+                    if (Math.abs(diff - 120) <= 7 || Math.abs(diff - 60) <= 5) aspectColor = "rgba(52, 211, 153, 0.42)";
+                    else if (Math.abs(diff - 90) <= 7 || Math.abs(diff - 180) <= 7) aspectColor = "rgba(244, 63, 94, 0.42)";
+                    else if (diff <= 6) aspectColor = "rgba(251, 191, 36, 0.55)";
+
+                    if (aspectColor) {
+                        const r1 = toScreenRad(p1.deg);
+                        const r2 = toScreenRad(p2.deg);
+                        svg.appendChild(createSvgEl('line', {
+                            x1: cx + rInner * Math.cos(r1),
+                            y1: cy + rInner * Math.sin(r1),
+                            x2: cx + rInner * Math.cos(r2),
+                            y2: cy + rInner * Math.sin(r2),
+                            stroke: aspectColor, 'stroke-width': 1.25
+                        }));
+                    }
+                }
+            }
+
+            // 繪製行星真實刻度線與符號圓章
+            sorted.forEach(p => {
+                const trueRad = toScreenRad(p.deg);
+                const dispRad = toScreenRad(p.displayDeg);
+
+                const tx = cx + rZodiac * Math.cos(trueRad);
+                const ty = cy + rZodiac * Math.sin(trueRad);
+                const px = cx + rPlanetRing * Math.cos(dispRad);
+                const py = cy + rPlanetRing * Math.sin(dispRad);
+
+                // 引導細線連接真實度數與行星符號
+                svg.appendChild(createSvgEl('line', {
+                    x1: tx, y1: ty, x2: px, y2: py,
+                    stroke: p.color, 'stroke-opacity': '0.45', 'stroke-width': 1
+                }));
+                svg.appendChild(createSvgEl('circle', {
+                    cx: tx, cy: ty, r: 2.3, fill: p.color
+                }));
+
+                // 行星徽章
+                svg.appendChild(createSvgEl('circle', {
+                    cx: px, cy: py, r: 10.5,
+                    fill: '#0b1020', stroke: p.color, 'stroke-width': 1.4
+                }));
+                const pTxt = createSvgEl('text', {
+                    x: px, y: py + 4, 'text-anchor': 'middle',
+                    fill: p.color, 'font-size': '11.5', 'font-weight': 'bold',
+                    class: 'astro-sym'
+                });
+                pTxt.textContent = p.planetSymbol;
+                svg.appendChild(pTxt);
+            });
+
+            // 中央星芒
+            const centerTxt = createSvgEl('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', fill: '#fbbf24', 'font-size': '18' });
+            centerTxt.textContent = "✦";
+            svg.appendChild(centerTxt);
+        }
+
+        // 3. 紫微斗數 4x4 響應式互動命盤 (含三方四正聯動高亮)
+        function renderZiWeiBoard(ziweiRes) {
+            const board = document.getElementById('ziwei-board');
+            board.innerHTML = '';
+
+            const huaBadgeStyle = {
+                "祿": "bg-emerald-500/30 text-emerald-200 border-emerald-400/60",
+                "權": "bg-amber-500/30 text-amber-200 border-amber-400/60",
+                "科": "bg-sky-500/30 text-sky-200 border-sky-400/60",
+                "忌": "bg-rose-500/30 text-rose-200 border-rose-400/60"
+            };
+
+            const cellMap = {};
+
+            const highlightSanFang = (selectedPalace) => {
+                const idx = BRANCH_ORDER.indexOf(selectedPalace.earthlyBranch);
+                const relatedBranches = [
+                    BRANCH_ORDER[(idx + 4) % 12], // 三合
+                    BRANCH_ORDER[(idx + 6) % 12], // 對宮
+                    BRANCH_ORDER[(idx + 8) % 12]  // 三合
+                ];
+
+                Object.entries(cellMap).forEach(([branch, cellEl]) => {
+                    cellEl.classList.remove('is-selected', 'is-sanfang');
+                    if (branch === selectedPalace.earthlyBranch) {
+                        cellEl.classList.add('is-selected');
+                    } else if (relatedBranches.includes(branch)) {
+                        cellEl.classList.add('is-sanfang');
+                    }
+                });
+            };
+
+            ziweiRes.palaces.forEach(p => {
+                const pos = BRANCH_GRID_POS[p.earthlyBranch];
+                if (!pos) return;
+
+                const isMing = p.name === '命宮' || p.name === '命宫';
+                const cell = document.createElement('div');
+                cell.className = `ziwei-cell cursor-pointer ${isMing ? 'is-ming' : ''}`;
+                cell.style.gridRow = pos.r;
+                cell.style.gridColumn = pos.c;
+                cellMap[p.earthlyBranch] = cell;
+
+                const majorStars = p.majorStars || [];
+                const minorStars = p.minorStars || [];
+                const decadalText = p.decadal?.range ? `${p.decadal.range[0]}-${p.decadal.range[1]}` : '';
+
+                let majorHtml = '';
+                if (majorStars.length > 0) {
+                    majorHtml = majorStars.map(s => `
+                        <div class="flex items-center justify-between gap-0.5 leading-tight">
+                            <span class="text-[11px] sm:text-xs font-bold text-rose-200 truncate">
+                                ${s.name}<span class="text-[8px] sm:text-[10px] font-normal text-amber-300/75 ml-0.5">${s.brightness || ''}</span>
+                            </span>
+                            ${s.mutagen ? `<span class="shrink-0 text-[8px] sm:text-[10px] px-1 leading-tight rounded border ${huaBadgeStyle[s.mutagen] || ''}">${s.mutagen}</span>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    majorHtml = `<div class="text-[9px] sm:text-[11px] text-slate-500 italic">空宮</div>`;
+                }
+
+                // 輔煞星在手機精簡顯示前 2 顆避免撐高，電腦版顯示更多，點擊詳解看全部
+                let minorHtml = '';
+                if (minorStars.length > 0) {
+                    const visibleMinors = minorStars.slice(0, 3);
+                    const moreCount = minorStars.length - visibleMinors.length;
+                    minorHtml = `<div class="pt-0.5 mt-0.5 border-t border-slate-800/60 flex flex-wrap gap-x-1 gap-y-0.5">` +
+                        visibleMinors.map(s => `
+                            <span class="inline-flex items-center gap-0.5 text-[9px] sm:text-[11px] leading-tight ${s.type === 'tough' ? 'text-rose-300/80' : 'text-indigo-300/90'}">
+                                ${s.name}${s.mutagen ? `<span class="text-[8px] px-0.5 rounded border ${huaBadgeStyle[s.mutagen] || ''}">${s.mutagen}</span>` : ''}
+                            </span>
+                        `).join('') +
+                        (moreCount > 0 ? `<span class="text-[8px] sm:text-[10px] text-slate-500">+${moreCount}</span>` : '') +
+                        `</div>`;
+                }
+
+                cell.innerHTML = `
+                    <div class="space-y-0.5 min-w-0">
+                        ${majorHtml}
+                        ${minorHtml}
+                    </div>
+                    <div class="pt-1 mt-1 border-t border-slate-800/80 space-y-0.5">
+                        <div class="flex items-center justify-between gap-0.5">
+                            <div class="flex items-center gap-0.5 min-w-0">
+                                <span class="text-[9px] sm:text-xs font-bold px-1 sm:px-1.5 py-0.5 rounded truncate ${isMing ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-amber-200'}">
+                                    ${p.name}
+                                </span>
+                                ${p.isBodyPalace ? `<span class="text-[8px] sm:text-[10px] px-1 py-0.5 rounded bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 shrink-0">身</span>` : ''}
+                            </div>
+                            <span class="text-[9px] sm:text-[11px] font-cnserif text-slate-400 shrink-0">${p.heavenlyStem}${p.earthlyBranch}</span>
+                        </div>
+                        ${decadalText ? `<div class="text-[8px] sm:text-[10px] text-slate-500 text-right leading-none">${decadalText}歲</div>` : ''}
+                    </div>
+                `;
+
+                cell.addEventListener('click', () => {
+                    highlightSanFang(p);
+                    updateZiWeiDetailBox(p, ziweiRes);
+                });
+
+                board.appendChild(cell);
+            });
+
+            // 中宮命盤核心資訊（手機與電腦雙版清晰呈現）
+            const center = document.createElement('div');
+            center.className = 'ziwei-center';
+            const sh = ziweiRes.siHuaMap;
+            const siHuaLine = [
+                sh["祿"] ? `${sh["祿"].star}祿` : '',
+                sh["權"] ? `${sh["權"].star}權` : '',
+                sh["科"] ? `${sh["科"].star}科` : '',
+                sh["忌"] ? `${sh["忌"].star}忌` : ''
+            ].filter(Boolean).join(' • ');
+
+            center.innerHTML = `
+                <div class="text-[9px] sm:text-xs text-amber-400 tracking-widest mb-0.5">ZI WEI DOU SHU</div>
+                <div class="font-cnserif text-xs sm:text-xl font-bold text-white leading-snug mb-1">
+                    ${ziweiRes.ganZhiYear}年 (${ziweiRes.zodiac})<br class="sm:hidden">
+                    <span class="text-amber-300 sm:ml-1">${ziweiRes.fiveElementsClass}</span>
+                </div>
+                <div class="text-[10px] sm:text-xs text-slate-300 space-y-0.5 leading-snug">
+                    <p>${ziweiRes.lunarDate} ${ziweiRes.time}</p>
+                    <p>命主 <span class="text-amber-300 font-bold">${ziweiRes.soulStar}</span> • 身主 <span class="text-indigo-300 font-bold">${ziweiRes.bodyStar}</span></p>
+                    <p class="hidden sm:block text-slate-400">四柱：${ziweiRes.chineseDate}</p>
+                </div>
+                <div class="mt-1.5 sm:mt-3 pt-1.5 sm:pt-2 border-t border-slate-700/60 text-[9px] sm:text-[11px] text-slate-400 leading-tight">
+                    ${siHuaLine}
+                </div>
+            `;
+            board.appendChild(center);
+
+            // 預設選中命宮並亮起三方四正
+            highlightSanFang(ziweiRes.mingPalace);
+            updateZiWeiDetailBox(ziweiRes.mingPalace, ziweiRes);
+        }
+
+        function updateZiWeiDetailBox(palace, ziweiRes) {
+            document.getElementById('ziwei-detail-title').textContent =
+                `【${palace.name}${palace.isBodyPalace ? ' • 兼身宮' : ''}】星曜深度解析`;
+            document.getElementById('ziwei-detail-branch').textContent =
+                `宮干支：${palace.heavenlyStem}${palace.earthlyBranch}`;
+            const range = palace.decadal?.range;
+            document.getElementById('ziwei-detail-decadal').textContent =
+                range ? `大限：${range[0]} ~ ${range[1]} 歲` : '';
+
+            const tagsEl = document.getElementById('ziwei-detail-stars-tags');
+            const descEl = document.getElementById('ziwei-detail-desc');
+
+            const majorStars = palace.majorStars || [];
+            const minorStars = palace.minorStars || [];
+            const oppPalace = ziweiRes.getOppositePalace(palace);
+
+            const allTags = [];
+            majorStars.forEach(s => {
+                allTags.push(`<span class="text-xs px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-500/30 font-bold">${s.name}${s.brightness ? `(${s.brightness})` : ''}${s.mutagen ? ` • 化${s.mutagen}` : ''}</span>`);
+            });
+            minorStars.forEach(s => {
+                const isTough = s.type === 'tough';
+                allTags.push(`<span class="text-xs px-2 py-0.5 rounded-lg ${isTough ? 'bg-orange-500/15 text-orange-200 border-orange-500/30' : 'bg-indigo-500/20 text-indigo-200 border-indigo-500/30'} border">${s.name}${s.brightness ? `(${s.brightness})` : ''}${s.mutagen ? ` • 化${s.mutagen}` : ''}</span>`);
+            });
+            tagsEl.innerHTML = allTags.length > 0
+                ? allTags.join('')
+                : `<span class="text-xs px-2 py-0.5 rounded-lg bg-slate-800 text-slate-400">本宮無主輔星（可借對宮「${oppPalace?.name}」星曜參看）</span>`;
+
+            const huaMeaning = {
+                "祿": "福氣、財源與機緣流動",
+                "權": "掌控欲、突破力與專業權威",
+                "科": "名聲彰顯、貴人提攜與解厄",
+                "忌": "深層執著、功課磨練與聚焦能量"
+            };
+
+            const paragraphs = [];
+            if (majorStars.length === 0) {
+                const oppMajor = oppPalace?.majorStars || [];
+                const oppText = oppMajor.length > 0
+                    ? `依紫微「借星安宮」原則，可借對宮【${oppPalace.name}】的「${oppMajor.map(s => s.name).join('、')}」約七成特質來解讀：`
+                    : '';
+                paragraphs.push(`<p>◆ <strong class="text-amber-200">空宮格局</strong>：${ZIWEI_STARS_DATA["空宮"].trait} ${oppText}</p>`);
+                oppMajor.forEach(s => {
+                    const info = ZIWEI_STARS_DATA[s.name];
+                    if (info) {
+                        paragraphs.push(`<p>↳ 借星 <strong class="text-rose-200">${s.name}</strong>（${info.element} • ${info.archetype}）：${info.trait}</p>`);
+                    }
+                });
+            } else {
+                majorStars.forEach(s => {
+                    const info = ZIWEI_STARS_DATA[s.name];
+                    if (!info) return;
+                    const huaNote = s.mutagen ? ` <span class="text-amber-300">（逢生年化${s.mutagen}：代表在此宮位特別突顯${huaMeaning[s.mutagen]}）</span>` : '';
+                    paragraphs.push(`<p>◆ <strong class="text-rose-200">${s.name}</strong>（${info.element} • ${info.archetype}${s.brightness ? ` • 亮度「${s.brightness}」` : ''}）：${info.trait}${huaNote}</p>`);
+                });
+            }
+
+            if (minorStars.length > 0) {
+                const minorNotes = minorStars.map(s => {
+                    const info = ZIWEI_STARS_DATA[s.name];
+                    const huaTxt = s.mutagen ? `[化${s.mutagen}：${huaMeaning[s.mutagen]}]` : '';
+                    return info ? `<strong>${s.name}</strong>（${info.archetype}${huaTxt}）` : s.name;
+                }).join('、');
+                paragraphs.push(`<p class="text-indigo-200/90 pt-1 border-t border-slate-800/80">◇ 同宮輔星與煞星：${minorNotes}。</p>`);
+            }
+
+            descEl.innerHTML = paragraphs.join('');
+        }
+
+        /* ============================================================================
+           第五部分：畫面總渲染與事件綁定
+           ============================================================================ */
+        let fullReportText = "";
+
+        function renderAllResults(numRes, astroRes, ziweiRes, fusionRes) {
+            const numData = NUMEROLOGY_DATA[numRes.mainNumber];
+            const getP = (k) => astroRes.planets.find(p => p.key === k);
+            const sun = getP("Sun");
+            const moon = getP("Moon");
+            const asc = getP("Asc");
+
+            // --- TAB 1: 三維融合總論 ---
+            document.getElementById('fusion-num-title').textContent =
+                numRes.masterNumber ? `主命數 ${numRes.mainNumber} (${numRes.masterNumber})` : `主命數 ${numRes.mainNumber} 號`;
+            document.getElementById('fusion-num-badge').textContent = numRes.mainNumber;
+            document.getElementById('fusion-num-sub').textContent = `${numData.archetype}｜天賦數 ${numRes.talentDigits.join(',')}`;
+            document.getElementById('fusion-num-tags').innerHTML = numData.tags
+                .map(t => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-200">${t}</span>`).join('');
+
+            document.getElementById('fusion-astro-title').textContent = `太陽${sun.signName}`;
+            document.getElementById('fusion-astro-symbol').textContent = sun.signSymbol;
+            document.getElementById('fusion-astro-sub').textContent = `月亮${moon.signName} • 上升${asc.signName}`;
+            document.getElementById('fusion-astro-tags').innerHTML = [sun.element, sun.modality, `主導:${astroRes.dominantElement}`]
+                .map(t => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">${t}</span>`).join('');
+
+            document.getElementById('fusion-ziwei-title').textContent =
+                !ziweiRes.isMingEmpty ? ziweiRes.mingPalace.majorStars.map(s => s.name).join('、') : "命宮空宮";
+            document.getElementById('fusion-ziwei-ju').textContent = ziweiRes.fiveElementsClass;
+            document.getElementById('fusion-ziwei-sub').textContent =
+                `身宮落${ziweiRes.shenPalace.name} • ${ziweiRes.ganZhiYear}年${ziweiRes.time}`;
+            const sh = ziweiRes.siHuaMap;
+            const ziweiTags = [
+                sh["祿"] ? `${sh["祿"].star}化祿` : '',
+                sh["權"] ? `${sh["權"].star}化權` : '',
+                sh["科"] ? `${sh["科"].star}化科` : '',
+                sh["忌"] ? `${sh["忌"].star}化忌` : ''
+            ].filter(Boolean);
+            document.getElementById('fusion-ziwei-tags').innerHTML = ziweiTags
+                .map(t => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200">${t}</span>`).join('');
+
+            // 五大維度進度條
+            document.getElementById('energy-bars').innerHTML = Object.entries(fusionRes.scores).map(([label, val]) => `
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-slate-300 font-medium">${label}</span>
+                        <span class="text-amber-300 font-bold">${val}%</span>
+                    </div>
+                    <div class="w-full h-2 bg-cosmic-950 rounded-full overflow-hidden border border-slate-800">
+                        <div class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 rounded-full transition-all duration-700" style="width: ${val}%"></div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('resonance-score').textContent = `${fusionRes.resonanceScore}%`;
+            document.getElementById('lunar-date-badge').textContent = `農曆 ${ziweiRes.lunarDate} ${ziweiRes.time}`;
+
+            document.getElementById('fusion-text-persona').textContent = fusionRes.personaText;
+            document.getElementById('fusion-text-career').textContent = fusionRes.careerText;
+            document.getElementById('fusion-text-love').textContent = fusionRes.loveText;
+
+            // --- TAB 2: 生命靈數九宮 ---
+            document.getElementById('calc-formula').textContent = `計算過程：${numRes.formula}`;
+            document.getElementById('main-number-title').textContent = `${numRes.mainNumber} 號人`;
+            document.getElementById('main-archetype').textContent = numData.archetype;
+            document.getElementById('main-number-badge').textContent = numRes.mainNumber;
+
+            const masterBanner = document.getElementById('master-number-banner');
+            if (numRes.masterNumber && MASTER_NUMBER_NOTES[numRes.masterNumber]) {
+                masterBanner.textContent = MASTER_NUMBER_NOTES[numRes.masterNumber];
+                masterBanner.classList.remove('hidden');
+            } else {
+                masterBanner.classList.add('hidden');
+            }
+
+            document.getElementById('talent-numbers').textContent = numRes.talentDigits.join(' , ');
+            document.getElementById('birthday-number').textContent = numRes.birthdayNumber;
+            document.getElementById('missing-numbers').textContent =
+                numRes.missingNumbers.length > 0 ? numRes.missingNumbers.join(' , ') : "無 (九數俱全)";
+
+            document.getElementById('desc-personality').textContent = numData.personality;
+            document.getElementById('desc-advice').textContent = numData.advice;
+            document.getElementById('desc-strengths').innerHTML = numData.strengths.map(s => `<li>${s}</li>`).join('');
+            document.getElementById('desc-challenges').innerHTML = numData.challenges.map(c => `<li>${c}</li>`).join('');
+
+            renderGridSVG(numRes.counts, numRes.activeLines);
+
+            document.getElementById('active-lines-list').innerHTML = numRes.activeLines.length > 0
+                ? numRes.activeLines.map(line => `
+                    <div class="bg-cosmic-950/60 p-2.5 rounded-xl border border-amber-500/20">
+                        <div class="text-amber-300 font-bold mb-0.5">✦ ${line.name}</div>
+                        <div class="text-slate-400 leading-snug">${line.desc}</div>
+                    </div>`).join('')
+                : `<div class="bg-cosmic-950/60 p-3 rounded-xl border border-slate-800 text-slate-400">九宮格能量分佈均衡自由，不被特定連線框架限制，擁有高度可塑性！</div>`;
+
+            // --- TAB 3: 西洋占星命盤 ---
+            document.getElementById('astro-element-badge').textContent = `主導元素：${astroRes.dominantElement}`;
+            renderAstrologyWheel(astroRes);
+
+            const totalElem = Object.values(astroRes.elements).reduce((a, b) => a + b, 0) || 1;
+            const elemStyles = {
+                "火象": "text-rose-300 border-rose-500/30 bg-rose-500/10",
+                "土象": "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
+                "風象": "text-amber-300 border-amber-500/30 bg-amber-500/10",
+                "水象": "text-sky-300 border-sky-500/30 bg-sky-500/10"
+            };
+            document.getElementById('astro-elements-summary').innerHTML = Object.entries(astroRes.elements).map(([el, val]) => `
+                <div class="py-1.5 px-1 rounded-xl border ${elemStyles[el]}">
+                    <div class="font-bold">${el}</div>
+                    <div class="text-[11px] opacity-90">${Math.round((val / totalElem) * 100)}%</div>
+                </div>
+            `).join('');
+
+            // 正確分開顯示 planetName/planetSymbol 與 signName/signSymbol！
+            document.getElementById('planets-list').innerHTML = astroRes.planets.map(p => `
+                <div class="bg-cosmic-950/60 p-3.5 rounded-2xl border border-slate-800 flex items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span class="astro-sym text-base font-bold" style="color:${p.color}">${p.planetSymbol}</span>
+                            <span class="font-bold text-white text-sm">${p.planetName}落入「${p.signName}」</span>
+                            <span class="astro-sym text-xs text-slate-300">${p.signSymbol}</span>
+                            <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">
+                                ${p.degInSign}°${String(p.minInSign).padStart(2, '0')}'
+                            </span>
+                            <span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200">
+                                第${p.house}宮
+                            </span>
+                            ${p.retrograde ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">℞ 逆行</span>` : ''}
+                        </div>
+                        <div class="text-[11px] text-indigo-300/85 mb-1">${p.role}（${p.element} • ${p.modality}）</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">${p.trait}。</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // --- TAB 4: 紫微斗數命盤 ---
+            renderZiWeiBoard(ziweiRes);
+
+            // --- 複製用文字報告 ---
+            const planetSummary = astroRes.planets.slice(0, 6)
+                .map(p => `${p.planetName}${p.signName}(${p.degInSign}°/第${p.house}宮${p.retrograde ? '/逆行' : ''})`)
+                .join('｜');
+
+            fullReportText = `【東西方三維命理融合報告】\n` +
+                `出生資訊：西元 ${numRes.dateStr}｜農曆 ${ziweiRes.lunarDate} ${ziweiRes.time}（${ziweiRes.gender}）\n` +
+                `四柱干支：${ziweiRes.chineseDate}\n` +
+                `----------------------------------------\n` +
+                `1. 生命靈數：主命數 ${numRes.mainNumber} 號${numRes.masterNumber ? ` (卓越數${numRes.masterNumber})` : ''}（${numData.archetype}）｜天賦數 ${numRes.talentDigits.join(',')}\n` +
+                `2. 西洋占星：${planetSummary}（主導：${astroRes.dominantElement}）\n` +
+                `3. 紫微斗數：${ziweiRes.fiveElementsClass}｜命宮【${ziweiRes.mingStarsText}】｜身宮落${ziweiRes.shenPalace.name}｜命主${ziweiRes.soulStar}／身主${ziweiRes.bodyStar}\n` +
+                `----------------------------------------\n` +
+                `【靈魂本質與外在面具】\n${fusionRes.personaText}\n\n` +
+                `【事業天賦與財富密碼】\n${fusionRes.careerText}\n\n` +
+                `【情感依戀與此生修煉】\n${fusionRes.loveText}`;
+
+      const resultContainer = document.getElementById('result-container');
+            resultContainer.classList.remove('hidden');
+            resultContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // 事件初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            const birthdateInput = document.getElementById('birthdate');
+            const birthtimeInput = document.getElementById('birthtime');
+            const birthcitySelect = document.getElementById('birthcity');
+            const genderSelect = document.getElementById('gender');
+            const calculateBtn = document.getElementById('calculate-btn');
+            const errorBox = document.getElementById('error-box');
+            const copyBtn = document.getElementById('copy-btn');
+            const copyBtnText = document.getElementById('copy-btn-text');
+
+            birthdateInput.value = '1995-08-15';
+
+            // 分頁切換
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetTab = btn.getAttribute('data-tab');
+                    tabBtns.forEach(b => {
+                        b.classList.remove('bg-amber-500', 'text-slate-950', 'shadow-md');
+                        b.classList.add('text-slate-300');
+                    });
+                    btn.classList.add('bg-amber-500', 'text-slate-950', 'shadow-md');
+                    btn.classList.remove('text-slate-300');
+
+                    tabPanels.forEach(panel => {
+                        panel.classList.toggle('hidden', panel.id !== `tab-${targetTab}`);
+                    });
+                });
+            });
+
+            // 啟動三維排盤
+            calculateBtn.addEventListener('click', () => {
+                const dateVal = birthdateInput.value;
+                const timeVal = birthtimeInput.value || '12:00';
+
+                const showError = (msg) => {
+                    errorBox.textContent = msg;
+                    errorBox.classList.remove('hidden');
+                };
+
+                if (!dateVal) return showError('請選擇有效的出生年月日！');
+                const [year, month, day] = dateVal.split('-').map(Number);
+                if (year < 1900 || year > 2100) return showError('出生年份請介於西元 1900 ~ 2100 年之間！');
+
+                errorBox.classList.add('hidden');
+
+                try {
+                    const [hour, minute] = timeVal.split(':').map(Number);
+                    const [lon, lat, tzOffset] = birthcitySelect.value.split(',').map(Number);
+                    const gender = genderSelect.value;
+
+                    const numRes = calculateNumerology(dateVal);
+                    const astroRes = calculateAstrology(year, month, day, hour, minute, lon, lat, tzOffset);
+                    const ziweiRes = calculateZiWei(year, month, day, hour, gender);
+                    const fusionRes = generateFusionAnalysis(numRes, astroRes, ziweiRes);
+
+                    renderAllResults(numRes, astroRes, ziweiRes, fusionRes);
+                } catch (err) {
+                    console.error(err);
+                    showError(`排盤計算發生異常：${err.message}`);
+                }
+            });
+
+            // 複製報告（相容現代 Clipboard API 與 Google Sites iframe 環境）
+            copyBtn.addEventListener('click', async () => {
+                if (!fullReportText) return;
+                const markSuccess = () => {
+                    copyBtnText.textContent = '已成功複製完整三維報告！';
+                    copyBtn.classList.add('border-amber-400', 'text-amber-300');
+                    setTimeout(() => {
+                        copyBtnText.textContent = '複製完整「三維命理融合報告」';
+                        copyBtn.classList.remove('border-amber-400', 'text-amber-300');
+                    }, 2500);
+                };
+
+                try {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        await navigator.clipboard.writeText(fullReportText);
+                        markSuccess();
+                        return;
+                    }
+                } catch (_) { /* fallback below */ }
+
+                const textarea = document.createElement('textarea');
+                textarea.value = fullReportText;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.focus();
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    markSuccess();
+                } catch (err) {
+                    console.error('複製失敗:', err);
+                }
+                document.body.removeChild(textarea);
+            });
+        });
+    </script>
+</body>
+</html>
+```
