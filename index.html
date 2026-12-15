@@ -255,29 +255,48 @@
                             3. 出生地區
                         </label>
                         <select id="birthcity" class="cosmic-input px-3 rounded-2xl bg-cosmic-950/85 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400">
-                            <option value="121.56,25.03,8">台北 / 北部</option>
-                            <option value="120.67,24.15,8">台中 / 中部</option>
-                            <option value="120.30,22.63,8">高雄 / 南部</option>
-                            <option value="121.60,23.99,8">花蓮 / 東部</option>
-                            <option value="114.17,22.32,8">香港 / 澳門</option>
-                            <option value="121.47,31.23,8">上海 / 華東</option>
-                            <option value="116.40,39.90,8">北京 / 華北</option>
-                            <option value="103.82,1.35,8">新加坡 / 馬來</option>
-                            <option value="139.69,35.69,9">東京 / 日本</option>
-                            <option value="126.98,37.57,9">首爾 / 韓國</option>
-                            <option value="-0.13,51.51,0">倫敦 / 英國</option>
-                            <option value="-74.01,40.71,-5">紐約 / 美東</option>
-                            <option value="-118.24,34.05,-8">洛杉磯 / 美西</option>
-                            <option value="151.21,-33.87,10">雪梨 / 澳洲</option>
-                        </select>
-                    </div>
-                    <div class="min-w-0">
-                        <label for="gender" class="block text-amber-300/90 text-xs md:text-sm font-medium mb-1.5 tracking-wide">
-                            4. 陰陽性別
-                        </label>
-                        <select id="gender" class="cosmic-input px-3 rounded-2xl bg-cosmic-950/85 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400">
-                            <option value="男">男 (乾造)</option>
-                            <option value="女">女 (坤造)</option>
+                            <optgroup label="── 台灣北部 ──" class="bg-slate-900 text-amber-300">
+                                <option value="121.74,25.13,8" class="bg-slate-900 text-white">基隆市</option>
+                                <option value="121.56,25.03,8" class="bg-slate-900 text-white" selected>台北市</option>
+                                <option value="121.46,25.01,8" class="bg-slate-900 text-white">新北市</option>
+                                <option value="121.30,24.99,8" class="bg-slate-900 text-white">桃園市</option>
+                                <option value="120.97,24.80,8" class="bg-slate-900 text-white">新竹市</option>
+                                <option value="121.01,24.83,8" class="bg-slate-900 text-white">新竹縣</option>
+                                <option value="121.76,24.75,8" class="bg-slate-900 text-white">宜蘭縣</option>
+                            </optgroup>
+                            <optgroup label="── 台灣中部 ──" class="bg-slate-900 text-amber-300">
+                                <option value="120.82,24.56,8" class="bg-slate-900 text-white">苗栗縣</option>
+                                <option value="120.67,24.15,8" class="bg-slate-900 text-white">台中市</option>
+                                <option value="120.54,24.08,8" class="bg-slate-900 text-white">彰化縣</option>
+                                <option value="120.69,23.91,8" class="bg-slate-900 text-white">南投縣</option>
+                                <option value="120.54,23.71,8" class="bg-slate-900 text-white">雲林縣</option>
+                            </optgroup>
+                            <optgroup label="── 台灣南部 ──" class="bg-slate-900 text-amber-300">
+                                <option value="120.45,23.48,8" class="bg-slate-900 text-white">嘉義市</option>
+                                <option value="120.33,23.46,8" class="bg-slate-900 text-white">嘉義縣</option>
+                                <option value="120.21,22.99,8" class="bg-slate-900 text-white">台南市</option>
+                                <option value="120.30,22.63,8" class="bg-slate-900 text-white">高雄市</option>
+                                <option value="120.49,22.67,8" class="bg-slate-900 text-white">屏東縣</option>
+                            </optgroup>
+                            <optgroup label="── 台灣東部與離島 ──" class="bg-slate-900 text-amber-300">
+                                <option value="121.60,23.99,8" class="bg-slate-900 text-white">花蓮縣</option>
+                                <option value="121.15,22.76,8" class="bg-slate-900 text-white">台東縣</option>
+                                <option value="119.57,23.57,8" class="bg-slate-900 text-white">澎湖縣</option>
+                                <option value="118.32,24.44,8" class="bg-slate-900 text-white">金門縣</option>
+                                <option value="119.95,26.16,8" class="bg-slate-900 text-white">連江縣 (馬祖)</option>
+                            </optgroup>
+                            <optgroup label="── 海外主要城市 ──" class="bg-slate-900 text-amber-300">
+                                <option value="114.17,22.32,8" class="bg-slate-900 text-white">香港 / 澳門</option>
+                                <option value="121.47,31.23,8" class="bg-slate-900 text-white">上海 / 華東</option>
+                                <option value="116.40,39.90,8" class="bg-slate-900 text-white">北京 / 華北</option>
+                                <option value="103.82,1.35,8" class="bg-slate-900 text-white">新加坡 / 馬來</option>
+                                <option value="139.69,35.69,9" class="bg-slate-900 text-white">東京 / 日本</option>
+                                <option value="126.98,37.57,9" class="bg-slate-900 text-white">首爾 / 韓國</option>
+                                <option value="-0.13,51.51,0" class="bg-slate-900 text-white">倫敦 / 英國</option>
+                                <option value="-74.01,40.71,-5" class="bg-slate-900 text-white">紐約 / 美東</option>
+                                <option value="-118.24,34.05,-8" class="bg-slate-900 text-white">洛杉磯 / 美西</option>
+                                <option value="151.21,-33.87,10" class="bg-slate-900 text-white">雪梨 / 澳洲</option>
+                            </optgroup>
                         </select>
                     </div>
                 </div>
